@@ -121,6 +121,7 @@ export const useConverterStore = defineStore('converter', () => {
         settings: settings.fileDefaults(kind, {
           serverAvailable: system.serverAvailable,
           avif,
+          authenticated: !system.authEnabled || system.authenticated,
         }),
       };
       if (canPreviewImage(kind, file)) {
@@ -172,6 +173,7 @@ export const useConverterStore = defineStore('converter', () => {
     item.settings = settings.fileDefaults(item.kind, {
       serverAvailable: system.serverAvailable,
       avif: avifAvailable.value,
+      authenticated: !system.authEnabled || system.authenticated,
     });
   }
 
@@ -254,6 +256,14 @@ export const useConverterStore = defineStore('converter', () => {
     }
   }
 
+  /** ensureServerAccess sends the browser to sign in when server conversion is
+   * protected. Local conversion is never blocked. */
+  function ensureServerAccess(): boolean {
+    if (!system.authRequired) return true;
+    system.startLogin();
+    return false;
+  }
+
   function validSettings(item: FileItem): boolean {
     if (item.settings.mode === 'target') {
       const target = item.settings.targetMB;
@@ -305,6 +315,7 @@ export const useConverterStore = defineStore('converter', () => {
     item.settings.engine = engine;
 
     if (engine === 'server') {
+      if (!ensureServerAccess()) return;
       await uploadServerPlan(item, targetMB);
       return;
     }
@@ -516,6 +527,7 @@ export const useConverterStore = defineStore('converter', () => {
   }
 
   async function startServerConversion(item: FileItem, plan?: Plan): Promise<void> {
+    if (!ensureServerAccess()) return;
     item.status = plan ? 'queued' : 'uploading';
     item.stage = plan ? 'queued' : 'uploading';
     item.progress = plan ? 0 : 0;
@@ -763,7 +775,9 @@ export const useConverterStore = defineStore('converter', () => {
   }
 
   async function downloadAll(): Promise<void> {
-    const finished = files.value.filter((item) => item.status === 'done' && item.result);
+    const finished = files.value.filter(
+      (item) => item.status === 'done' && item.result && (item.result.url || item.result.downloadUrl),
+    );
     for (const item of finished) {
       await downloadFile(item.id);
       await new Promise((resolve) => window.setTimeout(resolve, 350));
@@ -793,6 +807,11 @@ export const useConverterStore = defineStore('converter', () => {
       return;
     }
     const apiError = error instanceof ApiError ? error : null;
+    if (apiError?.status === 401) {
+      // The session expired between selecting the server and uploading.
+      system.startLogin();
+      return;
+    }
     const code = apiError?.code ?? errorCodeOf(error);
     let detail = apiError?.message || errorDetailOf(error);
     if (

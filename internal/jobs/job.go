@@ -27,25 +27,30 @@ const (
 type Job struct {
 	mu sync.RWMutex
 
-	ID            string
-	Status        Status
-	Stage         string
-	Progress      float64
-	FileName      string
-	Kind          convert.Kind
-	Output        string
-	OutputName    string
-	InputSize     int64
-	OutputSize    int64
-	Probe         *convert.Probe
-	Plan          *convert.Plan
-	ErrorCode     string
-	ErrorMessage  string
-	Warnings      []string
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
-	StartedAt     time.Time
-	FinishedAt    time.Time
+	ID           string
+	Status       Status
+	Stage        string
+	Progress     float64
+	FileName     string
+	Kind         convert.Kind
+	Output       string
+	OutputName   string
+	InputSize    int64
+	OutputSize   int64
+	Probe        *convert.Probe
+	Plan         *convert.Plan
+	ErrorCode    string
+	ErrorMessage string
+	Warnings     []string
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	StartedAt    time.Time
+	FinishedAt   time.Time
+	// ExpiresAt is when the finished output will be swept.
+	ExpiresAt time.Time
+	// OutputExpired is set when JOB_RETENTION_HOURS=0 removed the file as soon
+	// as the encode finished, so the API stops advertising a download URL.
+	OutputExpired bool
 	Retried       bool
 	RequestedCRF  int
 	RequestedKbps int
@@ -56,6 +61,7 @@ type Job struct {
 	inputPath  string
 	outputPath string
 	clientIP   string
+	retention  time.Duration
 	ctx        context.Context
 	cancel     context.CancelFunc
 }
@@ -80,6 +86,7 @@ type View struct {
 	CreatedAt    time.Time     `json:"created_at"`
 	UpdatedAt    time.Time     `json:"updated_at"`
 	FinishedAt   *time.Time    `json:"finished_at,omitempty"`
+	ExpiresAt    *time.Time    `json:"expires_at,omitempty"`
 	DownloadURL  string        `json:"download_url,omitempty"`
 }
 
@@ -130,7 +137,11 @@ func (j *Job) Snapshot() View {
 		finished := j.FinishedAt
 		view.FinishedAt = &finished
 	}
-	if j.Status == StatusDone {
+	if !j.ExpiresAt.IsZero() {
+		expires := j.ExpiresAt
+		view.ExpiresAt = &expires
+	}
+	if j.Status == StatusDone && !j.OutputExpired {
 		view.DownloadURL = "/api/jobs/" + j.ID + "/download"
 	}
 	return view
@@ -179,6 +190,16 @@ func (j *Job) finish(size int64, retried bool, warnings []string) {
 	}
 	j.FinishedAt = time.Now().UTC()
 	j.UpdatedAt = j.FinishedAt
+	if j.retention >= 0 {
+		j.ExpiresAt = j.FinishedAt.Add(j.retention)
+	}
+}
+
+// expireOutput forgets the output of a zero-retention job.
+func (j *Job) expireOutput() {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	j.OutputExpired = true
 }
 
 func (j *Job) fail(code, message string) {

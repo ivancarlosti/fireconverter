@@ -6,7 +6,12 @@ import { ref } from 'vue';
 import type { Engine, FileSettings, MediaKind, QualityPreset } from '@/lib/types';
 
 /** PREFERENCES_KEY is versioned: a future breaking change can migrate it. */
-const PREFERENCES_KEY = 'fireconverter.preferences.v1';
+const PREFERENCES_KEY = 'fireconverter.preferences.v2';
+/**
+ * The v1 default used the server engine. Reading it keeps the user's format,
+ * bitrate and behaviour choices but resets the engine to the new local default.
+ */
+const LEGACY_PREFERENCES_KEY = 'fireconverter.preferences.v1';
 
 export interface Preferences {
   imageFormat: string;
@@ -27,7 +32,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   audioBitrate: 192,
   videoFormat: 'mp4',
   videoPreset: 'balanced',
-  videoEngine: 'server',
+  videoEngine: 'local',
   autoDownload: false,
 };
 
@@ -39,7 +44,12 @@ const ENGINES = new Set<Engine>(['local', 'server']);
 
 function readPreferences(): Preferences {
   try {
-    const raw = window.localStorage.getItem(PREFERENCES_KEY);
+    let raw = window.localStorage.getItem(PREFERENCES_KEY);
+    let legacy = false;
+    if (!raw) {
+      raw = window.localStorage.getItem(LEGACY_PREFERENCES_KEY);
+      legacy = raw !== null;
+    }
     if (!raw) return { ...DEFAULT_PREFERENCES };
     const parsed = JSON.parse(raw) as Partial<Preferences>;
     return {
@@ -49,7 +59,10 @@ function readPreferences(): Preferences {
       audioBitrate: Number.isFinite(parsed.audioBitrate) ? Math.min(320, Math.max(64, Number(parsed.audioBitrate))) : DEFAULT_PREFERENCES.audioBitrate,
       videoFormat: VIDEO_FORMATS.has(String(parsed.videoFormat)) ? String(parsed.videoFormat) : DEFAULT_PREFERENCES.videoFormat,
       videoPreset: PRESETS.has(parsed.videoPreset as QualityPreset) ? (parsed.videoPreset as QualityPreset) : DEFAULT_PREFERENCES.videoPreset,
-      videoEngine: ENGINES.has(parsed.videoEngine as Engine) ? (parsed.videoEngine as Engine) : DEFAULT_PREFERENCES.videoEngine,
+      videoEngine:
+        !legacy && ENGINES.has(parsed.videoEngine as Engine)
+          ? (parsed.videoEngine as Engine)
+          : DEFAULT_PREFERENCES.videoEngine,
       autoDownload: parsed.autoDownload === true,
     };
   } catch {
@@ -79,7 +92,10 @@ export const useSettingsStore = defineStore('settings', () => {
   }
 
   /** fileDefaults builds the per-file settings of a newly added file. */
-  function fileDefaults(kind: MediaKind, context: { serverAvailable: boolean; avif: boolean }): FileSettings {
+  function fileDefaults(
+    kind: MediaKind,
+    context: { serverAvailable: boolean; avif: boolean; authenticated: boolean },
+  ): FileSettings {
     const prefs = preferences.value;
     if (kind === 'image') {
       const format = prefs.imageFormat === 'avif' && !context.avif ? 'webp' : prefs.imageFormat;
@@ -132,7 +148,10 @@ export const useSettingsStore = defineStore('settings', () => {
       videoPreset: prefs.videoPreset,
       scale: '',
       fps: '',
-      engine: prefs.videoEngine === 'server' && context.serverAvailable ? 'server' : 'local',
+      engine:
+        prefs.videoEngine === 'server' && context.serverAvailable && context.authenticated
+          ? 'server'
+          : 'local',
     };
   }
 

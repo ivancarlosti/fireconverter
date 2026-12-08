@@ -22,19 +22,29 @@ func (s *Server) securityHeaders(next http.Handler) http.Handler {
 		// `blob:` lets the SPA load that core from a Blob URL (the fallback is
 		// the same file served from /ffmpeg/). Styles allow inline because
 		// reka-ui positions its popovers inline and Vite injects style elements.
+		scriptSrc := "'self' blob: 'wasm-unsafe-eval'"
+		connectSrc := "'self' blob:"
+		frameSrc := "'none'"
+		if s.auth != nil && s.auth.RecaptchaEnabled() {
+			// Only the optional account captcha needs third-party resources.
+			scriptSrc += " https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/"
+			connectSrc += " https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/"
+			frameSrc = "https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/"
+		}
 		w.Header().Set("Content-Security-Policy",
 			"default-src 'self'; "+
-				"script-src 'self' blob: 'wasm-unsafe-eval'; "+
+				"script-src "+scriptSrc+"; "+
 				"style-src 'self' 'unsafe-inline'; "+
 				"img-src 'self' data: blob:; "+
 				"media-src 'self' blob:; "+
 				"font-src 'self' data:; "+
-				"connect-src 'self' blob:; "+
+				"connect-src "+connectSrc+"; "+
 				"worker-src 'self' blob:; "+
 				"manifest-src 'self'; "+
 				"object-src 'none'; "+
 				"base-uri 'self'; "+
 				"form-action 'self'; "+
+				"frame-src "+frameSrc+"; "+
 				"frame-ancestors 'none'")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("X-Frame-Options", "DENY")

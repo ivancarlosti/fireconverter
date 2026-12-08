@@ -62,7 +62,8 @@ func (m *Manager) cleaner() {
 }
 
 func (m *Manager) sweep() {
-	cutoff := time.Now().UTC().Add(-m.cfg.JobTTL)
+	now := time.Now().UTC()
+	cutoff := now.Add(-m.cfg.JobTTL)
 	var directories []string
 
 	m.mu.Lock()
@@ -70,12 +71,24 @@ func (m *Manager) sweep() {
 		job.mu.RLock()
 		status := job.Status
 		updated := job.UpdatedAt
+		expires := job.ExpiresAt
 		dir := job.dir
 		job.mu.RUnlock()
 		if status == StatusRunning {
 			continue
 		}
-		if updated.Before(cutoff) {
+		expired := false
+		if status == StatusDone {
+			// A finished output follows its own retention window, which may be
+			// shorter or longer than the job TTL.
+			if expires.IsZero() {
+				expires = updated.Add(m.cfg.JobRetention)
+			}
+			expired = !expires.After(now)
+		} else {
+			expired = updated.Before(cutoff)
+		}
+		if expired {
 			delete(m.jobs, id)
 			if dir != "" {
 				directories = append(directories, dir)

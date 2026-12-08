@@ -19,7 +19,7 @@
 | Image | Canvas | Nowhere; it is decoded and re-encoded in the tab. |
 | Audio | ffmpeg.wasm | Nowhere; the engine is downloaded once and cached by the browser. |
 | Video | ffmpeg.wasm | Nowhere. The ~31 MB engine is downloaded on first use. |
-| Video | Server ffmpeg | Uploaded to this instance, converted, downloadable for `JOB_TTL_MINUTES`, then erased. |
+| Video | Server ffmpeg | Uploaded to this instance, converted, downloadable for `JOB_RETENTION_HOURS`, then erased. |
 
 Images and audio are deliberately local-only: the server rejects image uploads
 with `image_local` and the UI never offers a server engine for them.
@@ -72,16 +72,20 @@ The gear icon opens defaults for new files:
 - video format, quality preset and engine;
 - automatic download.
 
-Preferences live in `localStorage['fireconverter.preferences.v1']` on the
-device. They never leave the browser.
+Preferences live in `localStorage['fireconverter.preferences.v2']` on the
+device. They never leave the browser. A v1 record keeps its formats and
+behaviour but starts again with the on-device video engine.
 
 ## Privacy
 
 - Images and audio are processed in the tab. There is no upload request.
-- Video is uploaded only when *This server* is selected.
+- Video is uploaded only when *On server* is selected.
 - The server stores the upload in `WORK_DIR`, erases the input after encoding
-  and the output after the TTL. Job IDs are random 128-bit hex values.
-- No account, analytics, telemetry or third-party fonts are used.
+  and the output after the retention window. Job IDs are random 128-bit hex
+  values.
+- On-device conversion needs no account. If the instance sets `AUTH_METHOD`,
+  only server conversion asks for a login. There are no analytics, telemetry or
+  third-party fonts; the optional account captcha is the only third-party call.
 
 ## Browser support
 
@@ -101,4 +105,6 @@ short 320×180 clip is a good first test.
 | `target_too_small` | Increase the target; the error reports the minimum. |
 | `target_missed` | The encoder could not reach the cap even after retrying; increase the target slightly. |
 | Upload rejected with `too_large` | Raise `MAX_UPLOAD_MB` or use the local engine. |
-| Result disappears after an hour | `JOB_TTL_MINUTES` expired; reconvert. |
+| *Sign in* appears for the server engine | The instance set `AUTH_METHOD=account` or `keycloak`; sign in once and you return to the same page. Local conversion stays available without an account. |
+| Keycloak says redirect URI is invalid | Register `KEYCLOAK_REDIRECT_URI` in the Keycloak client and keep `APP_URL` on the public https origin. |
+| Result disappears after a while | `JOB_RETENTION_HOURS` expired; reconvert. `0` deletes the output as soon as it is ready. |

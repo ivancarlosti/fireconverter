@@ -2,7 +2,7 @@
 
 ## Threat model
 
-FireConverter is a single-tenant, no-account converter. The assets are:
+FireConverter is a single-tenant converter. The assets are:
 
 - the host running ffmpeg;
 - the temporary uploads in `WORK_DIR`;
@@ -10,18 +10,33 @@ FireConverter is a single-tenant, no-account converter. The assets are:
 - the user's browser content (images/audio must not be exfiltrated).
 
 Out of scope: multi-tenant isolation, per-user quotas, billing abuse and
-long-term storage. The intended deployment is a trusted LAN or an instance
-behind an authenticating reverse proxy.
+long-term storage. The intended deployment is a trusted LAN, an instance behind
+an authenticating reverse proxy, or an instance using the optional built-in
+login.
 
-## No built-in authentication
+## Optional authentication
 
-There is deliberately no login. Anyone who can reach the port can submit a
-video and consume CPU. Before exposing the instance:
+`AUTH_METHOD=none` (the default) keeps the original behavior: anyone who can
+reach the port can submit a video. Set `AUTH_METHOD=account` or
+`AUTH_METHOD=keycloak` to require a login **for server conversion only**. Local
+conversion, the SPA and the read-only capability endpoints stay public.
 
-1. put it behind a reverse proxy with authentication (basic auth, OIDC, VPN);
-2. keep `MAX_CONCURRENT_JOBS` and `MAX_JOBS_PER_IP` low;
-3. set `APP_TRUST_PROXY=true` only when the proxy overwrites
-   `X-Forwarded-For`.
+- Account mode has one login/password from the environment. Startup rejects a
+  password shorter than 12 characters, equal to the login, or in a small list of
+  known defaults. Optional reCAPTCHA is verified server-side.
+- Keycloak mode runs the OIDC authorization-code flow, validates the ID-token
+  signature against the realm JWKS plus `iss`, `aud`, `exp` and `nonce`, and
+  enforces an e-mail/domain allow-list.
+- Sessions are 256-bit random tokens kept in memory, sent in an `HttpOnly`,
+  `SameSite=Lax` cookie (`Secure` when `APP_URL` is https). There is no token in
+  JavaScript and a restart signs everyone out.
+- The login redirect only accepts same-origin paths, preventing open redirects.
+- The job API independently enforces the session, so hiding the server option in
+  the UI is not the security boundary.
+
+Even with a login, keep the instance behind TLS and consider a proxy-level
+authentication layer. Also keep `MAX_CONCURRENT_JOBS` and `MAX_JOBS_PER_IP` low,
+and set `APP_TRUST_PROXY=true` only when the proxy overwrites `X-Forwarded-For`.
 
 The UI never calls the server for images or audio, so their content never
 leaves the browser even on a shared instance.
@@ -36,8 +51,10 @@ leaves the browser even on a shared instance.
   `Referrer-Policy: no-referrer`, `Cross-Origin-Opener-Policy: same-origin`,
   `Cross-Origin-Resource-Policy: same-origin`, restrictive
   `Permissions-Policy`.
-- **No third-party resources**: no fonts, analytics, CDNs or donation widgets.
-  The app works offline after the first load.
+- **No third-party resources by default**: no fonts, analytics, CDNs or donation
+  widgets, and the app works offline after the first load. The only exception is
+  an explicitly configured login captcha, whose Google hosts are added to the
+  CSP; without it the policy is unchanged.
 - **Object URLs**: revoked when a card is removed/reset.
 - **No token in JavaScript**: the app uses same-origin requests only.
 
@@ -69,10 +86,13 @@ leaves the browser even on a shared instance.
 
 - One directory per job, mode `0750`, created by the runtime user.
 - Inputs are removed immediately after encoding.
-- Outputs are removed by the TTL sweeper (every 2 minutes) and on `DELETE`.
+- Outputs are removed by the retention sweeper (every 2 minutes) and on
+  `DELETE`. `JOB_RETENTION_HOURS=0` removes the output as soon as the encode
+  finishes, so the result is not downloadable.
 - A restart loses the in-memory map; orphan directories are removed on the next
   sweep after the TTL.
-- Downloads are served only for `done` jobs and only through the random ID.
+- Downloads are served only for `done` jobs with an unexpired output and only
+  through the random ID (plus the session when auth is enabled).
 
 ## Resource limits
 
@@ -84,7 +104,8 @@ leaves the browser even on a shared instance.
 | Active jobs per IP | 4 |
 | Queue | 128 |
 | Target | 4 GiB |
-| Job TTL | 60 min |
+| Job TTL (unfinished) | 60 min |
+| Finished retention | `JOB_RETENTION_HOURS` (TTL fallback) |
 
 `MAX_JOBS_PER_IP` counts non-finished jobs, including ones awaiting review.
 `APP_TRUST_PROXY` must stay false unless a trusted proxy writes the header.
@@ -95,7 +116,9 @@ leaves the browser even on a shared instance.
 - `no-new-privileges` in compose; `init: true`.
 - Read-only application files; only `WORK_DIR` is writable.
 - `HEALTHCHECK` hits `/api/health`.
-- No secrets are required. Do not bake `.env` files into images.
+- No secrets are required with `AUTH_METHOD=none`. Account passwords, the
+  reCAPTCHA secret and the Keycloak client secret come from the environment;
+  do not bake `.env` files into images.
 
 ## Supply chain
 
@@ -113,9 +136,11 @@ leaves the browser even on a shared instance.
 ## Privacy
 
 - Images/audio: no network request containing the file.
-- Video: uploaded only when the user selects *This server*.
+- Video: uploaded only when the user selects *On server*.
 - Logs contain paths, sizes, status and timing, never file content.
-- No cookies, accounts or analytics.
+- No analytics. With `AUTH_METHOD=none` there are no cookies or accounts; with
+  auth enabled the only cookie is the HttpOnly session token and the optional
+  login captcha talks to Google.
 
 ## Reporting
 

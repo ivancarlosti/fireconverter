@@ -11,7 +11,8 @@
     "subtitle": "Imagens e áudio são convertidos no seu navegador. Vídeo pode ficar no dispositivo ou usar este servidor. Todo arquivo pode atingir um tamanho alvo.",
     "chipPrivate": "Imagens e áudio nunca são enviados",
     "chipTarget": "Tamanho de arquivo alvo",
-    "chipNoAccount": "Sem conta, sem rastreamento"
+    "chipNoAccount": "Sem conta, sem rastreamento",
+    "chipNoAccountAuth": "Sem conta para conversão no dispositivo"
   },
   "nav": {
     "settings": "Preferências",
@@ -76,8 +77,8 @@
     "targetResult": "Alvo {target}; o tamanho real aparece acima.",
     "engine": "Motor",
     "local": "No dispositivo",
-    "server": "Neste servidor",
-    "serverHint": "Envia o arquivo para esta instância e converte com ffmpeg. O arquivo é apagado quando o job expira.",
+    "server": "No servidor",
+    "serverHint": "Envia o arquivo para esta instância e converte com ffmpeg. Os arquivos do servidor expiram após {duration}.",
     "localHint": "Executa no navegador com WebAssembly. Nada é enviado.",
     "localVideoWarn": "Vídeo local baixa um motor de ~31 MB e é mais lento. Mantenha esta aba aberta.",
     "advanced": "Avançado",
@@ -105,7 +106,10 @@
     "doneToast": "{name} está pronto.",
     "convertAgain": "Converter novamente",
     "adjustSettings": "Ajustar configurações",
-    "hideSettings": "Ocultar configurações"
+    "hideSettings": "Ocultar configurações",
+    "serverHintImmediate": "Envia o arquivo para esta instância e converte com ffmpeg. O arquivo é apagado assim que a conversão termina.",
+    "signInRequired": "Entre para usar a conversão no servidor. A conversão no dispositivo não precisa de conta.",
+    "resultExpired": "O servidor apagou este arquivo assim que a conversão terminou."
   },
   "status": {
     "ready": "Pronto",
@@ -168,7 +172,8 @@
     "storage": "As preferências ficam no localStorage deste dispositivo.",
     "version": "Versão",
     "engine": "Motor do servidor",
-    "engineMissing": "ffmpeg não encontrado"
+    "engineMissing": "ffmpeg não encontrado",
+    "aboutTextAuth": "FireConverter é um conversor de mídia local-first. Imagens e áudio ficam no navegador; vídeo pode ficar local ou usar este servidor. Uma conta é necessária apenas para a conversão no servidor."
   },
   "privacy": {
     "imageTitle": "Imagens ficam locais",
@@ -176,7 +181,8 @@
     "audioTitle": "Áudio fica local",
     "audioBody": "Convertido com ffmpeg.wasm no seu dispositivo.",
     "videoTitle": "Vídeo, você escolhe",
-    "videoBody": "Converta localmente ou envie para este servidor; arquivos do servidor expiram automaticamente."
+    "videoBody": "Converta localmente ou envie para este servidor; arquivos do servidor expiram após {duration}.",
+    "videoBodyImmediate": "Converta localmente ou envie para este servidor; arquivos do servidor são apagados assim que a conversão termina."
   },
   "errors": {
     "generic": "Algo deu errado.",
@@ -214,10 +220,16 @@
     "clearWhileBusy": "Aguarde as conversões ativas antes de limpar a fila.",
     "serverUnreachable": "Não foi possível acessar a API",
     "serverUnreachableHint": "A conversão local continua funcionando. O vídeo no servidor fica indisponível até o backend responder.",
-    "not_ready": "O serviço de conversão está iniciando."
+    "not_ready": "O serviço de conversão está iniciando.",
+    "unauthorized": "Entre para usar a conversão no servidor.",
+    "forbidden": "Esta conta não tem permissão para usar a conversão no servidor."
   },
   "a11y": {
     "dropzone": "Adicionar arquivos de mídia",
     "progress": "Progresso da conversão de {name}"
+  },
+  "auth": {
+    "signIn": "Entrar",
+    "signOut": "Sair"
   }
 }

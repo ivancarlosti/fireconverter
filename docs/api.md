@@ -1,8 +1,10 @@
 # API
 
-The API is same-origin JSON over HTTP. There is no authentication in the app
-itself; deploy behind an authenticating reverse proxy if the instance is public.
-Images are never accepted: the server only converts audio and video.
+The API is same-origin JSON over HTTP. Authentication is optional: with
+`AUTH_METHOD=none` the job endpoints are public; with `account` or `keycloak`
+they require the session cookie set by `/login`. System endpoints and the SPA
+stay public. Images are never accepted: the server only converts audio and
+video.
 
 Base path: `/api`.
 
@@ -21,6 +23,8 @@ The SPA translates `code`; `error` is technical detail and may change.
 | 400 | `validation` | Malformed settings/body |
 | 400 | `image_local` | Images must be converted in the browser |
 | 400 | `empty_file` | Upload is empty |
+| 401 | `unauthorized` | Server conversion requires a sign-in |
+| 403 | `forbidden` | The account is outside the Keycloak allow-list |
 | 404 | `not_found` | Unknown/expired job |
 | 409 | `invalid_state` | Confirm/download before the job is ready |
 | 413 | `too_large` | Upload exceeds `MAX_UPLOAD_MB` |
@@ -49,16 +53,32 @@ The SPA translates `code`; `error` is technical detail and may change.
   "max_duration_seconds": 21600,
   "target_size_max_bytes": 4294967296,
   "job_ttl_seconds": 3600,
+  "job_retention_seconds": 86400,
   "max_concurrent_jobs": 2,
   "max_jobs_per_ip": 4,
   "uptime_seconds": 42,
   "locales": ["en-US", "pt-BR", "es-MX", "fr-FR", "h-CN", "hi-IN", "ar-SA"],
-  "themes": ["light", "dark", "system"]
+  "themes": ["light", "dark", "system"],
+  "auth": { "enabled": true, "method": "account", "authenticated": false }
 }
 ```
 
 `server_conversion=false` means ffmpeg/ffprobe are missing; local conversion
-still works.
+still works. `auth.enabled=false` means the job API is public. When a session
+exists, `auth.user` is included.
+
+### Authentication endpoints
+
+| Method | Path | Purpose |
+| :-- | :-- | :-- |
+| `GET` | `/login?next=/path` | Account form or Keycloak redirect; returns to `next`. |
+| `GET` | `/api/auth/session` | Session JSON: `enabled`, `method`, `authenticated`, `user`. |
+| `POST` | `/api/auth/account/login` | Account form target (`login`, `password`, optional captcha, `next`). |
+| `GET` | `/api/auth/callback` | Keycloak redirect URI. |
+| `POST` | `/api/auth/logout` | Clear the session (`204`). |
+
+Sessions are HttpOnly cookies; API clients must keep the cookie jar across
+requests.
 
 ### `GET /api/version`
 
@@ -146,7 +166,9 @@ job in another state is `409 invalid_state`.
 ### `GET /api/jobs/{id}`
 
 Poll every ~1 s. `progress` is 0–100; `stage` is `starting`, `pass1`, `pass2`,
-`encode` or `done`. A finished job includes `download_url`.
+`encode` or `done`. A finished job includes `expires_at`; `download_url` is
+present only while the output still exists. With `JOB_RETENTION_HOURS=0` the
+file is deleted immediately and the `done` view has no `download_url`.
 
 ### `POST /api/jobs/{id}/cancel`
 
@@ -172,12 +194,17 @@ Erases the job and its directory. `204` on success.
 | Concurrent encodes | 2 |
 | Active jobs per IP | 4 |
 | Queue | 128 |
-| Job TTL | 60 min |
+| Job TTL (unfinished) | 60 min |
+| Finished retention | `JOB_RETENTION_HOURS` (TTL fallback) |
 
 Per-IP counting uses `RemoteAddr` unless `APP_TRUST_PROXY=true`; then the first
 `X-Forwarded-For` address is used.
 
 ## cURL example
+
+With `AUTH_METHOD=none` no cookie is needed. With auth enabled, sign in first
+and keep the cookie jar (`-c`/`-b`); the account form posts to
+`/api/auth/account/login`, while Keycloak needs a browser.
 
 ```bash
 # 1. create (target size)

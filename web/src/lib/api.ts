@@ -33,6 +33,8 @@ interface ErrorBody {
 }
 
 function fallbackCode(status: number): string {
+  if (status === 401) return 'unauthorized';
+  if (status === 403) return 'forbidden';
   if (status === 413) return 'too_large';
   if (status === 415) return 'unsupported';
   if (status === 429) return 'busy';

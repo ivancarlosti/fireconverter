@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/ivancarlosti/fireconverter/internal/auth"
 	"github.com/ivancarlosti/fireconverter/internal/convert"
 	"github.com/ivancarlosti/fireconverter/internal/jobs"
 )
@@ -70,6 +71,12 @@ func describe(err error) (int, string, string) {
 		return http.StatusUnprocessableEntity, "target_too_small", err.Error()
 	case errors.As(err, &encoder):
 		return http.StatusInternalServerError, "encode_failed", encoder.Error()
+	case errors.Is(err, auth.ErrUnauthorized):
+		return http.StatusUnauthorized, "unauthorized", "sign in to use server conversion"
+	case errors.Is(err, auth.ErrForbidden):
+		return http.StatusForbidden, "forbidden", "this account is not allowed to use server conversion"
+	case errors.Is(err, auth.ErrInvalidCredentials), errors.Is(err, auth.ErrCaptcha):
+		return http.StatusUnauthorized, "unauthorized", "the login could not be verified"
 	case errors.Is(err, jobs.ErrNotFound):
 		return http.StatusNotFound, "not_found", "the job does not exist or expired"
 	case errors.Is(err, jobs.ErrInvalidState):

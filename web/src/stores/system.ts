@@ -3,7 +3,9 @@ import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 
 import { getFormats, getHealth } from '@/lib/api';
-import type { FormatsResponse, Health } from '@/lib/types';
+import type { AuthState, FormatsResponse, Health } from '@/lib/types';
+
+const ANONYMOUS_AUTH: AuthState = { enabled: false, method: 'none', authenticated: false };
 
 export const useSystemStore = defineStore('system', () => {
   const health = ref<Health | null>(null);
@@ -17,6 +19,14 @@ export const useSystemStore = defineStore('system', () => {
     Math.floor((health.value?.target_size_max_bytes ?? 4 * 1024 * 1024 * 1024) / 1_000_000),
   );
   const version = computed(() => health.value?.version.version ?? 'dev');
+
+  const auth = computed<AuthState>(() => health.value?.auth ?? ANONYMOUS_AUTH);
+  const authEnabled = computed(() => auth.value.enabled);
+  const authenticated = computed(() => auth.value.authenticated);
+  const authRequired = computed(() => authEnabled.value && !authenticated.value);
+  const user = computed(() => auth.value.user ?? '');
+  /** retentionSeconds is how long a finished server output stays downloadable. */
+  const retentionSeconds = computed(() => health.value?.job_retention_seconds ?? 3600);
 
   async function load(): Promise<void> {
     if (loading.value) return;
@@ -40,6 +50,28 @@ export const useSystemStore = defineStore('system', () => {
     return engine === 'server' && serverAvailable.value ? 'server' : 'local';
   }
 
+  /** loginUrl returns to the current page after a successful sign-in. */
+  function loginUrl(): string {
+    const next = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    return `/login?next=${encodeURIComponent(next)}`;
+  }
+
+  /** startLogin sends the browser to the login page and back to this path. */
+  function startLogin(): void {
+    window.location.assign(loginUrl());
+  }
+
+  async function logout(): Promise<void> {
+    try {
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        headers: { Accept: 'application/json' },
+      });
+    } finally {
+      await load();
+    }
+  }
+
   return {
     health,
     formats,
@@ -49,7 +81,16 @@ export const useSystemStore = defineStore('system', () => {
     maxUploadBytes,
     targetMaxMB,
     version,
+    auth,
+    authEnabled,
+    authenticated,
+    authRequired,
+    user,
+    retentionSeconds,
     load,
     resolveEngine,
+    loginUrl,
+    startLogin,
+    logout,
   };
 });

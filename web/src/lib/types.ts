@@ -128,7 +128,19 @@ export interface JobView {
   created_at: string;
   updated_at: string;
   finished_at?: string;
+  expires_at?: string;
   download_url?: string;
+}
+
+/** AuthMethod is the login protecting server conversion. */
+export type AuthMethod = 'none' | 'account' | 'keycloak';
+
+/** AuthState is GET /api/health's auth block. */
+export interface AuthState {
+  enabled: boolean;
+  method: AuthMethod;
+  authenticated: boolean;
+  user?: string;
 }
 
 /** Health is GET /api/health. */
@@ -147,11 +159,13 @@ export interface Health {
   max_duration_seconds: number;
   target_size_max_bytes: number;
   job_ttl_seconds: number;
+  job_retention_seconds: number;
   max_concurrent_jobs: number;
   max_jobs_per_ip: number;
   uptime_seconds: number;
   locales: string[];
   themes: string[];
+  auth: AuthState;
 }
 
 /** FormatOption is one entry of an output picker. */
@@ -181,5 +195,6 @@ export interface FormatsResponse {
     max_concurrent_jobs: number;
     max_jobs_per_ip: number;
     job_ttl_seconds: number;
+    job_retention_seconds: number;
   };
 }

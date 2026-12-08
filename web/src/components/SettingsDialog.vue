@@ -12,6 +12,7 @@ import Range from '@/components/ui/Range.vue';
 import SegmentedControl, { type SegmentOption } from '@/components/ui/SegmentedControl.vue';
 import Select, { type SelectOption } from '@/components/ui/Select.vue';
 import { AUDIO_FORMATS, IMAGE_FORMATS, VIDEO_FORMATS } from '@/lib/formats';
+import { formatRetention } from '@/lib/format';
 import type { Engine, QualityPreset } from '@/lib/types';
 import { useConverterStore } from '@/stores/converter';
 import { useSettingsStore } from '@/stores/settings';
@@ -21,7 +22,7 @@ const open = defineModel<boolean>('open', { default: false });
 const settings = useSettingsStore();
 const system = useSystemStore();
 const converter = useConverterStore();
-const { t } = useI18n();
+const { t, locale } = useI18n();
 
 const imageFormats = computed<SelectOption[]>(() =>
   IMAGE_FORMATS.filter((format) => format.value !== 'avif' || converter.avifAvailable),
@@ -38,9 +39,18 @@ const qualityPresets = computed<SelectOption[]>(() => [
   { value: 'small', label: t('file.small') },
 ]);
 const engines = computed<SegmentOption[]>(() => [
-  { value: 'server', label: t('file.server'), disabled: !system.serverAvailable },
   { value: 'local', label: t('file.local') },
+  { value: 'server', label: t('file.server'), disabled: !system.serverAvailable },
 ]);
+const retention = computed(() => formatRetention(system.retentionSeconds, locale.value));
+const serverHint = computed(() =>
+  system.retentionSeconds <= 0
+    ? t('file.serverHintImmediate')
+    : t('file.serverHint', { duration: retention.value }),
+);
+const aboutText = computed(() =>
+  system.authEnabled ? t('settings.aboutTextAuth') : t('settings.aboutText'),
+);
 </script>
 
 <template>
@@ -129,9 +139,16 @@ const engines = computed<SegmentOption[]>(() => [
             :label="t('settings.videoEngine')"
             @update:model-value="settings.update({ videoEngine: $event as Engine })"
           />
-          <p class="text-xs text-muted-foreground">{{ t('file.serverHint') }}</p>
+          <p class="text-xs text-muted-foreground">
+            {{ settings.preferences.videoEngine === 'server' ? serverHint : t('file.localHint') }}
+          </p>
         </div>
 
+        <Alert
+          v-if="settings.preferences.videoEngine === 'server' && system.authRequired"
+          tone="warning"
+          :message="t('file.signInRequired')"
+        />
         <Alert v-if="!system.serverAvailable && !system.loading" tone="warning" :message="t('settings.serverUnavailable')" />
       </section>
 
@@ -152,7 +169,7 @@ const engines = computed<SegmentOption[]>(() => [
 
       <section class="space-y-3 border-t border-border pt-5 text-sm">
         <h3 class="font-semibold">{{ t('settings.about') }}</h3>
-        <p class="text-muted-foreground">{{ t('settings.aboutText') }}</p>
+        <p class="text-muted-foreground">{{ aboutText }}</p>
         <dl class="grid gap-2 sm:grid-cols-2">
           <div class="flex items-center justify-between gap-2 rounded-md bg-muted/50 px-3 py-2">
             <dt class="text-muted-foreground">{{ t('settings.version') }}</dt>

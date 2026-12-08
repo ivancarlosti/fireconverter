@@ -144,6 +144,7 @@ func (m *Manager) Submit(reader io.Reader, fileName string, opts Options) (*Job,
 		inputPath:     inputPath,
 		outputPath:    filepath.Join(dir, "output."+output.Ext),
 		clientIP:      opts.ClientIP,
+		retention:     m.cfg.JobRetention,
 	}
 	if plan != nil {
 		job.Status = StatusAwaiting

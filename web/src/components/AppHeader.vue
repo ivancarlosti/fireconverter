@@ -1,15 +1,17 @@
 <script setup lang="ts">
 // AppHeader — brand, privacy badge and the three global controls.
-import { Settings } from '@lucide/vue';
+import { LogIn, LogOut, Settings } from '@lucide/vue';
 import { useI18n } from 'vue-i18n';
 
 import LanguageSwitcher from '@/components/LanguageSwitcher.vue';
 import ThemeToggle from '@/components/ThemeToggle.vue';
 import Badge from '@/components/ui/Badge.vue';
 import Button from '@/components/ui/Button.vue';
+import { useSystemStore } from '@/stores/system';
 
 const emit = defineEmits<{ settings: [] }>();
 const { t } = useI18n();
+const system = useSystemStore();
 </script>
 
 <template>
@@ -25,6 +27,28 @@ const { t } = useI18n();
       </Badge>
 
       <div class="ms-auto flex items-center gap-1">
+        <template v-if="system.authEnabled">
+          <Button
+            v-if="system.authenticated"
+            variant="ghost"
+            size="sm"
+            :aria-label="t('auth.signOut')"
+            @click="system.logout()"
+          >
+            <LogOut class="h-4 w-4" aria-hidden="true" />
+            <span class="hidden sm:inline">{{ t('auth.signOut') }}</span>
+          </Button>
+          <Button
+            v-else
+            variant="ghost"
+            size="sm"
+            :aria-label="t('auth.signIn')"
+            @click="system.startLogin()"
+          >
+            <LogIn class="h-4 w-4" aria-hidden="true" />
+            <span class="hidden sm:inline">{{ t('auth.signIn') }}</span>
+          </Button>
+        </template>
         <Button variant="ghost" size="icon" :aria-label="t('nav.settings')" @click="emit('settings')">
           <Settings class="h-4 w-4" aria-hidden="true" />
         </Button>

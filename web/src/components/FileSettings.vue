@@ -12,6 +12,7 @@ import Label from '@/components/ui/Label.vue';
 import SegmentedControl, { type SegmentOption } from '@/components/ui/SegmentedControl.vue';
 import Select, { type SelectOption } from '@/components/ui/Select.vue';
 import { formatOptions, supportsTarget } from '@/lib/formats';
+import { formatRetention } from '@/lib/format';
 import type { Engine, FileItem, FileSettings } from '@/lib/types';
 import { useConverterStore } from '@/stores/converter';
 import { useSystemStore } from '@/stores/system';
@@ -19,7 +20,7 @@ import { useSystemStore } from '@/stores/system';
 const props = defineProps<{ item: FileItem }>();
 const store = useConverterStore();
 const system = useSystemStore();
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const advanced = ref(false);
 
 const isVideo = computed(() => props.item.kind === 'video');
@@ -35,13 +36,29 @@ const modeOptions = computed<SegmentOption[]>(() => [
   { value: 'target', label: t('file.targetMode'), disabled: !targetSupported.value },
 ]);
 const engineOptions = computed<SegmentOption[]>(() => [
-  { value: 'server', label: t('file.server'), icon: Server, disabled: !system.serverAvailable },
   { value: 'local', label: t('file.local'), icon: Cpu },
+  { value: 'server', label: t('file.server'), icon: Server, disabled: !system.serverAvailable },
 ]);
 const targetSupported = computed(() => supportsTarget(props.item.kind, props.item.settings.format));
+const retention = computed(() => formatRetention(system.retentionSeconds, locale.value));
+const serverHint = computed(() =>
+  system.retentionSeconds <= 0
+    ? t('file.serverHintImmediate')
+    : t('file.serverHint', { duration: retention.value }),
+);
 
 function update(patch: Partial<FileSettings>): void {
   store.updateSettings(props.item.id, patch);
+}
+
+function onEngine(value: string | number): void {
+  const engine = value as Engine;
+  if (engine === 'server' && system.authRequired) {
+    // Sign-in returns to this exact page; local conversion stays available.
+    system.startLogin();
+    return;
+  }
+  update({ engine });
 }
 </script>
 
@@ -78,12 +95,17 @@ function update(patch: Partial<FileSettings>): void {
         :model-value="item.settings.engine"
         :options="engineOptions"
         :label="t('file.engine')"
-        @update:model-value="update({ engine: $event as Engine })"
+        @update:model-value="onEngine"
       />
       <p class="text-xs text-muted-foreground">
-        {{ item.settings.engine === 'server' ? t('file.serverHint') : t('file.localHint') }}
+        {{ item.settings.engine === 'server' ? serverHint : t('file.localHint') }}
       </p>
       <Alert v-if="item.settings.engine === 'local'" tone="muted" :message="t('file.localVideoWarn')" />
+      <Alert
+        v-if="item.settings.engine === 'server' && system.authRequired"
+        tone="warning"
+        :message="t('file.signInRequired')"
+      />
       <Alert
         v-if="!system.serverAvailable && !system.loading"
         tone="warning"

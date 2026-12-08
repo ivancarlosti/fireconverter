@@ -106,8 +106,9 @@ JSON 404s. `web/dist` is embedded, including `/ffmpeg/ffmpeg-core.wasm`.
 
 - Each job has one directory, addressed only by a 128-bit random ID.
 - Inputs are removed as soon as encoding ends.
-- The sweeper runs every 2 minutes and removes non-running jobs older than
-  `JOB_TTL_MINUTES`.
+- The sweeper runs every 2 minutes. Unfinished jobs older than `JOB_TTL_MINUTES`
+  are removed; a finished output follows `JOB_RETENTION_HOURS`, and `0` removes
+  it as soon as the encode finishes.
 - Deleting a card calls `DELETE /api/jobs/{id}`; the directory is removed 5
   seconds later to let ffmpeg exit.
 
@@ -150,5 +151,7 @@ Preferences and theme/language live in their own Pinia stores backed by
 
 ## Non-goals
 
-Documents/PDF, accounts, billing, cloud storage, persistent job history, and
-codec packs beyond what ffmpeg.wasm and Alpine ffmpeg provide.
+Documents/PDF, multi-user accounts, billing, cloud storage, persistent job
+history, and codec packs beyond what ffmpeg.wasm and Alpine ffmpeg provide. The
+single optional login in front of server conversion is not a multi-tenant user
+system.

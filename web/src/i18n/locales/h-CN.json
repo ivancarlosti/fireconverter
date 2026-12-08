@@ -11,7 +11,8 @@
     "subtitle": "图片和音频在浏览器中转换。视频可留在设备上，也可使用此服务器。每个文件都能达到目标大小。",
     "chipPrivate": "图片和音频绝不上传",
     "chipTarget": "目标文件大小",
-    "chipNoAccount": "无账户，无跟踪"
+    "chipNoAccount": "无账户，无跟踪",
+    "chipNoAccountAuth": "本地转换无需账户"
   },
   "nav": {
     "settings": "偏好设置",
@@ -76,8 +77,8 @@
     "targetResult": "目标 {target}；实际大小见上方。",
     "engine": "引擎",
     "local": "设备本地",
-    "server": "此服务器",
-    "serverHint": "将文件上传到此实例并用 ffmpeg 转换。任务过期后文件会被删除。",
+    "server": "在服务器上",
+    "serverHint": "将文件上传到此实例并用 ffmpeg 转换。服务器文件将在 {duration} 后过期。",
     "localHint": "在浏览器中使用 WebAssembly 运行，不会上传。",
     "localVideoWarn": "本地视频需下载约 31 MB 引擎，速度较慢。请保持此标签页打开。",
     "advanced": "高级",
@@ -105,7 +106,10 @@
     "doneToast": "{name} 已就绪。",
     "convertAgain": "再次转换",
     "adjustSettings": "调整设置",
-    "hideSettings": "隐藏设置"
+    "hideSettings": "隐藏设置",
+    "serverHintImmediate": "将文件上传到此实例并用 ffmpeg 转换。转换完成后立即删除文件。",
+    "signInRequired": "登录后可使用服务器转换。本地转换无需账户。",
+    "resultExpired": "服务器在转换完成后立即删除了此文件。"
   },
   "status": {
     "ready": "就绪",
@@ -168,7 +172,8 @@
     "storage": "偏好设置保存在此设备的 localStorage 中。",
     "version": "版本",
     "engine": "服务器引擎",
-    "engineMissing": "未找到 ffmpeg"
+    "engineMissing": "未找到 ffmpeg",
+    "aboutTextAuth": "FireConverter 是一个本地优先的媒体转换器。图片和音频留在浏览器中；视频可以本地处理或使用此服务器。仅服务器转换需要账户。"
   },
   "privacy": {
     "imageTitle": "图片留在本地",
@@ -176,7 +181,8 @@
     "audioTitle": "音频留在本地",
     "audioBody": "在你的设备上使用 ffmpeg.wasm 转换。",
     "videoTitle": "视频，由你选择",
-    "videoBody": "本地转换或上传到此服务器；服务器文件会自动过期。"
+    "videoBody": "本地转换或上传到此服务器；服务器文件将在 {duration} 后过期。",
+    "videoBodyImmediate": "本地转换或上传到此服务器；转换完成后立即删除服务器文件。"
   },
   "errors": {
     "generic": "出了点问题。",
@@ -214,10 +220,16 @@
     "clearWhileBusy": "请等待当前转换结束后再清空队列。",
     "serverUnreachable": "无法连接 API",
     "serverUnreachableHint": "本地转换仍可使用。后端恢复前，服务器视频不可用。",
-    "not_ready": "转换服务正在启动。"
+    "not_ready": "转换服务正在启动。",
+    "unauthorized": "登录后可使用服务器转换。",
+    "forbidden": "此账户无权使用服务器转换。"
   },
   "a11y": {
     "dropzone": "添加媒体文件",
     "progress": "{name} 的转换进度"
+  },
+  "auth": {
+    "signIn": "登录",
+    "signOut": "退出登录"
   }
 }

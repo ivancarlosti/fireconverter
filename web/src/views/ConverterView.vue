@@ -22,7 +22,7 @@ import FileCard from '@/components/FileCard.vue';
 import Alert from '@/components/ui/Alert.vue';
 import Badge from '@/components/ui/Badge.vue';
 import Button from '@/components/ui/Button.vue';
-import { formatBytes } from '@/lib/format';
+import { formatBytes, formatRetention } from '@/lib/format';
 import { useConverterStore } from '@/stores/converter';
 import { useSystemStore } from '@/stores/system';
 
@@ -31,10 +31,19 @@ const { t, locale } = useI18n();
 const converter = useConverterStore();
 const system = useSystemStore();
 
+const retention = computed(() => formatRetention(system.retentionSeconds, locale.value));
+const videoBody = computed(() =>
+  system.retentionSeconds <= 0
+    ? t('privacy.videoBodyImmediate')
+    : t('privacy.videoBody', { duration: retention.value }),
+);
+const noAccountChip = computed(() =>
+  system.authEnabled ? t('hero.chipNoAccountAuth') : t('hero.chipNoAccount'),
+);
 const features = computed(() => [
   { icon: ImageIcon, title: t('privacy.imageTitle'), body: t('privacy.imageBody') },
   { icon: Music, title: t('privacy.audioTitle'), body: t('privacy.audioBody') },
-  { icon: Video, title: t('privacy.videoTitle'), body: t('privacy.videoBody') },
+  { icon: Video, title: t('privacy.videoTitle'), body: videoBody.value },
 ]);
 
 function onFiles(files: File[]): void {
@@ -82,7 +91,7 @@ function onFiles(files: File[]): void {
         </span>
         <span class="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1">
           <HardDrive class="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-          {{ t('hero.chipNoAccount') }}
+          {{ noAccountChip }}
         </span>
       </div>
     </section>

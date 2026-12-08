@@ -10,15 +10,19 @@ problems listed.
 | Variable | Default | Description |
 | :-- | :-- | :-- |
 | `APP_PORT` | `3000` | HTTP listen port. |
+| `APP_URL` | `http://localhost:<port>` | Public origin. Used for secure cookies and as the default Keycloak redirect base. |
 | `WORK_DIR` | `/tmp/fireconverter` | Root for per-job directories. Must be writable by the runtime user. |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error`. |
 | `APP_TRUST_PROXY` | `false` | Read the first `X-Forwarded-For` address for the per-IP cap. Only enable behind a proxy that overwrites the header. |
 | `MAX_UPLOAD_MB` | `2048` | Largest server upload (MiB). |
 | `MAX_DURATION_SECONDS` | `21600` | Longest server media (6 h). |
-| `JOB_TTL_MINUTES` | `60` | Age after which a finished job and its files are swept. |
+| `JOB_TTL_MINUTES` | `60` | Age after which a job that never finished is swept; also the retention fallback. |
+| `JOB_RETENTION_HOURS` | `JOB_TTL_MINUTES` | How long a finished output stays downloadable. `0` deletes the file as soon as the encode finishes. |
 | `MAX_CONCURRENT_JOBS` | `2` | ffmpeg processes in parallel. |
 | `MAX_JOBS_PER_IP` | `4` | Non-finished jobs per client. |
 | `TARGET_SIZE_MAX_MB` | `4096` | Largest target the API accepts. |
+| `AUTH_METHOD` | `none` | `none`, `account` or `keycloak`. Only server conversion is protected. |
+| `AUTH_SESSION_HOURS` | `24` | How long a browser stays signed in (1–720). |
 | `FFMPEG_PATH` | `ffmpeg` | ffmpeg binary. |
 | `FFPROBE_PATH` | `ffprobe` | ffprobe binary. |
 
@@ -37,6 +41,60 @@ Point `FFMPEG_PATH` at a missing binary (for example
 `FFMPEG_PATH=/nonexistent`) or run the binary without ffmpeg installed. The
 health endpoint reports `server_conversion: false`; the UI disables the server
 engine and keeps local conversion. The Docker image always includes ffmpeg.
+
+## Authentication
+
+`AUTH_METHOD` protects **server conversion only**. The SPA, `/api/health`,
+`/api/formats` and every on-device path stay public, so an instance can require
+an account for uploads without breaking local conversion. The job API returns
+`401 unauthorized` until the browser has a session; the SPA sends it to
+`/login?next=<current path>` and the login page returns to that path.
+
+```dotenv
+# none | account | keycloak
+AUTH_METHOD=account
+AUTH_SESSION_HOURS=24
+```
+
+### account mode
+
+```dotenv
+ACCOUNT_LOGIN=admin@example.com
+# At least 12 characters, different from the login, not a known default.
+ACCOUNT_PASSWORD=
+# Optional; leave both empty to disable the captcha.
+RECAPTCHA_CLIENTID=
+RECAPTCHA_CLIENTSECRET=
+```
+
+There is one account, stored only in the environment. The password is compared
+in constant time and the process refuses to boot with a short password, a
+password equal to the login, or a publicly known default. When the reCAPTCHA
+keys are present, the login form loads Google reCAPTCHA and the server verifies
+the token before opening a session; the CSP is widened only for those hosts.
+
+### keycloak (OIDC) mode
+
+```dotenv
+KEYCLOAK_BASE_URL=https://sso.example.com
+KEYCLOAK_REALM=sync-realm
+KEYCLOAK_CLIENT_ID=sync-client
+KEYCLOAK_CLIENT_SECRET=
+# Optional; derived from APP_URL when empty.
+KEYCLOAK_REDIRECT_URI=${APP_URL}/api/auth/callback
+# Exact e-mails, @domains or bare domains. Empty accepts any realm account.
+KEYCLOAK_ACCOUNTS=admin@example.com @company.com domain2.uk
+```
+
+The authorization-code flow validates the `state` cookie, the ID-token
+signature against the realm JWKS, `iss`, `aud`, `exp` and `nonce`, then checks
+the e-mail/domain allow-list. `KEYCLOAK_REDIRECT_URI` must also be registered in
+the Keycloak client. Behind a TLS proxy set `APP_URL=https://…` so the session
+cookie is `Secure`.
+
+Sessions are opaque random tokens in memory, delivered in an HttpOnly,
+SameSite=Lax cookie. A restart signs everyone out; no token is stored in
+JavaScript.
 
 ## Docker Compose
 
@@ -84,8 +142,9 @@ to the published host port (`3069` with the default compose file). Requirements:
    still have a service worker from an older deployment. The server sends
    `Cache-Control: no-cache`; a proxy cache or an `expires` rule must not
    override it, or those registrations cannot update.
-5. **Add authentication** before exposing the instance: FireConverter has no
-   login of its own.
+5. **Add authentication** before exposing the instance. FireConverter can gate
+   server conversion itself with `AUTH_METHOD`; a proxy-level login remains a
+   good extra layer or an alternative if you do not want per-user accounts.
 
 ### Caddy
 
@@ -130,9 +189,11 @@ auth_basic_user_file /etc/nginx/.htpasswd;
 ## Work directory
 
 Each job gets `WORK_DIR/<32 hex>/` with `input.<ext>` and `output.<ext>`.
-Inputs are removed after encoding; outputs are removed by the TTL sweeper (every
-2 minutes) or by `DELETE /api/jobs/{id}`. A restart loses in-memory jobs but the
-next sweep removes orphaned directories after the TTL.
+Inputs are removed after encoding. Outputs follow `JOB_RETENTION_HOURS`: the
+sweeper (every 2 minutes) removes them at the deadline, `0` removes the file as
+soon as the encode finishes, and `DELETE /api/jobs/{id}` removes it immediately.
+A restart loses in-memory jobs but the next sweep removes orphaned directories
+after the TTL.
 
 ## Logging
 
@@ -148,5 +209,5 @@ only as part of errors that the user already sees.
 ## Localisation and theme
 
 The server advertises the seven locale codes and three theme preferences; the
-SPA owns the catalogs and the persisted choice. There is no server-side locale
-configuration because the app has no accounts or email.
+SPA owns the catalogs and the persisted choice. The optional login page is
+served by the server in English because it must load before the SPA bundle.

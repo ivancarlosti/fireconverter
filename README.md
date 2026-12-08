@@ -27,7 +27,8 @@ stay local or use the server. The difference is that every category can hit a
 - **Video** — ffmpeg.wasm **or** server ffmpeg, two-pass target-size encoding,
   progress, cancel, automatic TTL cleanup.
 - **Single binary** — Go server with the Vue SPA and ffmpeg.wasm embedded.
-- **No accounts, no tracking, no donation prompts.**
+- **Local-first privacy** — no tracking or donation prompts; an optional
+  account or Keycloak login can gate server conversion.
 
 ## Screenshots
 
@@ -112,11 +113,17 @@ The most useful variables (full list in [docs/configuration.md](docs/configurati
 | `WORK_DIR` | `/tmp/fireconverter` | Per-job temporary storage |
 | `MAX_UPLOAD_MB` | `2048` | Server upload cap |
 | `MAX_DURATION_SECONDS` | `21600` | Longest server video (6 h) |
-| `JOB_TTL_MINUTES` | `60` | How long a finished job is downloadable |
+| `JOB_RETENTION_HOURS` | `JOB_TTL_MINUTES` | How long a finished server output stays downloadable; `0` deletes it immediately |
+| `JOB_TTL_MINUTES` | `60` | TTL for jobs that never finish and retention fallback |
 | `MAX_CONCURRENT_JOBS` | `2` | ffmpeg processes in parallel |
 | `MAX_JOBS_PER_IP` | `4` | Active jobs per client |
 | `TARGET_SIZE_MAX_MB` | `4096` | Target-size ceiling |
 | `APP_TRUST_PROXY` | `false` | Trust `X-Forwarded-For` for the per-IP cap |
+| `AUTH_METHOD` | `none` | `none`, `account` or `keycloak`; gates server conversion only |
+| `APP_URL` | `http://localhost:<port>` | Public origin for cookies and the Keycloak redirect |
+
+See [Authentication](docs/configuration.md#authentication) for the account,
+reCAPTCHA and Keycloak variables.
 
 ## Documentation
 
@@ -170,11 +177,11 @@ docker run --rm --user "$(id -u):$(id -g)" \
 
 Images and audio never leave the browser. Video is uploaded only when the
 server engine is selected; it is stored in `WORK_DIR`, erased after
-`JOB_TTL_MINUTES`, and served only through an unguessable job ID. The server
-runs ffmpeg without a shell, caps uploads, duration, concurrency and per-IP
-jobs, and sets a strict Content-Security-Policy. There is no built-in login:
-put the instance behind an authenticating reverse proxy before exposing it to
-the internet. See [docs/security.md](docs/security.md).
+`JOB_RETENTION_HOURS`, and served only through an unguessable job ID. The
+server runs ffmpeg without a shell, caps uploads, duration, concurrency and
+per-IP jobs, and sets a strict Content-Security-Policy. Server conversion can be
+put behind a built-in account or Keycloak login with `AUTH_METHOD`; local
+conversion stays public. See [docs/security.md](docs/security.md).
 
 ## License
 

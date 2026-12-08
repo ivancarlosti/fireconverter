@@ -81,6 +81,12 @@ func (m *Manager) run(job *Job) {
 		return
 	}
 	job.finish(result.OutputSize, result.Retried, result.Warnings)
+	if m.cfg.JobRetention <= 0 {
+		// Zero retention means the output exists only for the duration of the
+		// encode. Remove it now instead of waiting for the next sweep.
+		_ = os.Remove(job.outputPath)
+		job.expireOutput()
+	}
 }
 
 // Confirm releases a target-size job after the review dialog.

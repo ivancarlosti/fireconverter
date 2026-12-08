@@ -73,7 +73,9 @@ func run() error {
 			"version", version.Version,
 			"commit", version.Commit,
 			"work_dir", cfg.WorkDir,
-			"server_conversion", manager.Available())
+			"server_conversion", manager.Available(),
+			"auth_method", cfg.AuthMethod,
+			"job_retention", cfg.JobRetention.String())
 		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			failed <- err
 		}

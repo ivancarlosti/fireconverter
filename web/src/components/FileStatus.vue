@@ -114,8 +114,16 @@ function download(): void {
           · {{ t('file.targetResult', { target: `${item.settings.targetMB} MB` }) }}
         </template>
       </p>
+      <p v-if="!item.result.url && !item.result.downloadUrl" class="text-xs text-warning">
+        {{ t('file.resultExpired') }}
+      </p>
       <div class="flex flex-wrap gap-2">
-        <Button size="sm" data-testid="download-button" @click="download">
+        <Button
+          v-if="item.result.url || item.result.downloadUrl"
+          size="sm"
+          data-testid="download-button"
+          @click="download"
+        >
           <Download class="h-4 w-4" aria-hidden="true" />
           {{ t('common.download') }}
         </Button>

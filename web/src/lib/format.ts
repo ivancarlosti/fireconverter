@@ -32,6 +32,24 @@ export function formatDuration(seconds: number): string {
   return `${minutes}:${String(rest).padStart(2, '0')}`;
 }
 
+/**
+ * formatRetention renders a retention window in whole minutes, hours or days.
+ * The server sends seconds; values of a day or more are shown in days so a
+ * 24-hour window reads "1 day" instead of "24 hours".
+ */
+export function formatRetention(seconds: number, locale = 'en-US'): string {
+  if (!Number.isFinite(seconds) || seconds <= 0) return '';
+  const hours = seconds / 3600;
+  const unit = hours >= 24 ? 'day' : hours >= 1 ? 'hour' : 'minute';
+  const value = unit === 'day' ? hours / 24 : unit === 'hour' ? hours : Math.max(1, seconds / 60);
+  return new Intl.NumberFormat(locale, {
+    style: 'unit',
+    unit,
+    unitDisplay: 'long',
+    maximumFractionDigits: value < 10 ? 1 : 0,
+  }).format(value);
+}
+
 /** formatNumber renders a count with the active locale grouping. */
 export function formatNumber(value: number, locale = 'en-US'): string {
   return new Intl.NumberFormat(locale).format(Number.isFinite(value) ? value : 0);

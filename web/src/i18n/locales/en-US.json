@@ -11,7 +11,8 @@
     "subtitle": "Images and audio are converted in your browser. Video can stay on your device or use this server. Every file can hit a target size.",
     "chipPrivate": "Images and audio never upload",
     "chipTarget": "Target file size",
-    "chipNoAccount": "No account, no tracking"
+    "chipNoAccount": "No account, no tracking",
+    "chipNoAccountAuth": "No account needed for on-device conversion"
   },
   "nav": {
     "settings": "Preferences",
@@ -76,8 +77,8 @@
     "targetResult": "Target {target}; actual size shown above.",
     "engine": "Engine",
     "local": "On-device",
-    "server": "This server",
-    "serverHint": "Uploads the file to this instance and converts it with ffmpeg. The file is erased after the job expires.",
+    "server": "On server",
+    "serverHint": "Uploads the file to this instance and converts it with ffmpeg. Server files expire after {duration}.",
     "localHint": "Runs in your browser with WebAssembly. Nothing is uploaded.",
     "localVideoWarn": "Local video downloads a ~31 MB engine and is slower. Keep this tab open.",
     "advanced": "Advanced",
@@ -105,7 +106,10 @@
     "doneToast": "{name} is ready.",
     "convertAgain": "Convert again",
     "adjustSettings": "Adjust settings",
-    "hideSettings": "Hide settings"
+    "hideSettings": "Hide settings",
+    "serverHintImmediate": "Uploads the file to this instance and converts it with ffmpeg. The file is deleted as soon as the conversion finishes.",
+    "signInRequired": "Sign in to use server conversion. Local conversion needs no account.",
+    "resultExpired": "The server deleted this file immediately after conversion."
   },
   "status": {
     "ready": "Ready",
@@ -168,7 +172,8 @@
     "storage": "Preferences live in localStorage on this device.",
     "version": "Version",
     "engine": "Server engine",
-    "engineMissing": "ffmpeg not found"
+    "engineMissing": "ffmpeg not found",
+    "aboutTextAuth": "FireConverter is a local-first media converter. Images and audio stay in your browser; video can stay local or use this server. An account is required only for server conversion."
   },
   "privacy": {
     "imageTitle": "Images stay local",
@@ -176,7 +181,8 @@
     "audioTitle": "Audio stays local",
     "audioBody": "Converted with ffmpeg.wasm on your device.",
     "videoTitle": "Video, your choice",
-    "videoBody": "Convert locally or upload to this server; server files expire automatically."
+    "videoBody": "Convert locally or upload to this server; server files expire after {duration}.",
+    "videoBodyImmediate": "Convert locally or upload to this server; server files are deleted as soon as the conversion finishes."
   },
   "errors": {
     "generic": "Something went wrong.",
@@ -214,10 +220,16 @@
     "clearWhileBusy": "Wait for active conversions before clearing the queue.",
     "serverUnreachable": "The API could not be reached",
     "serverUnreachableHint": "Local conversion still works. Server video stays unavailable until the backend is reachable.",
-    "not_ready": "The conversion service is starting."
+    "not_ready": "The conversion service is starting.",
+    "unauthorized": "Sign in to use server conversion.",
+    "forbidden": "This account is not allowed to use server conversion."
   },
   "a11y": {
     "dropzone": "Add media files",
     "progress": "Conversion progress for {name}"
+  },
+  "auth": {
+    "signIn": "Sign in",
+    "signOut": "Sign out"
   }
 }
