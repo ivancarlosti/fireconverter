@@ -4,7 +4,7 @@
 
 | Tool | Version | Why |
 | :-- | :-- | :-- |
-| Go | 1.24+ | Server (standard library only) |
+| Go | 1.27.5+ | Server (standard library only) |
 | Node.js | 22+ (24 recommended) | Vite, TypeScript, screenshot tooling |
 | ffmpeg / ffprobe | 6+ | Server video (optional for local-only work) |
 | Chrome/Chromium | current | Screenshots and browser smoke tests |

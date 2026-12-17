@@ -46,7 +46,7 @@ The SPA translates `code`; `error` is technical detail and may change.
 ```json
 {
   "status": "ok",
-  "version": { "name": "FireConverter", "version": "1.2.3", "commit": "…", "go_version": "go1.27.3" },
+  "version": { "name": "FireConverter", "version": "1.2.3", "commit": "…", "go_version": "go1.27.5" },
   "server_conversion": true,
   "ffmpeg_version": "ffmpeg version 6.1.2",
   "max_upload_bytes": 2147483648,

@@ -9,7 +9,7 @@
 # -----------------------------------------------------------------------------
 # Stage 1 — frontend (Vue 3 + Vite + TailwindCSS)
 # -----------------------------------------------------------------------------
-FROM node:24-alpine AS frontend
+FROM node:26-alpine AS frontend
 
 WORKDIR /app/web
 
@@ -26,7 +26,7 @@ RUN npm run build
 # -----------------------------------------------------------------------------
 # Stage 2 — backend (Go standard library only)
 # -----------------------------------------------------------------------------
-FROM golang:1.27.3-alpine AS builder
+FROM golang:1.27.5-alpine3.25 AS builder
 
 ARG VERSION=dev
 ARG COMMIT=unknown
@@ -52,7 +52,7 @@ RUN go build -trimpath \
 # -----------------------------------------------------------------------------
 # Stage 3 — runtime
 # -----------------------------------------------------------------------------
-FROM alpine:3.22
+FROM alpine:3.25
 
 # ffmpeg: the server video engine.
 # ca-certificates/tzdata: TLS and correct timestamps in logs.

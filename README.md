@@ -87,7 +87,7 @@ required.
 
 ### From source
 
-Prerequisites: Go 1.24+, Node.js 22+, and optionally `ffmpeg`/`ffprobe` for
+Prerequisites: Go 1.27.5+, Node.js 22+, and optionally `ffmpeg`/`ffprobe` for
 server-side video.
 
 ```bash
