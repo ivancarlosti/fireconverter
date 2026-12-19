@@ -1,3 +1,10 @@
+# [1.2.0](https://github.com/ivancarlosti/fireconverter/compare/v1.1.1...v1.2.0) (2026-12-19)
+
+
+### Features
+
+* **auth:** add popup sign-in and Keycloak RP-initiated logout ([adcbce4](https://github.com/ivancarlosti/fireconverter/commit/adcbce4ed42982f436f6ff4797ec018a6ba5afde))
+
 ## [1.1.1](https://github.com/ivancarlosti/fireconverter/compare/v1.1.0...v1.1.1) (2026-12-17)
 
 # [1.1.0](https://github.com/ivancarlosti/fireconverter/compare/v1.0.2...v1.1.0) (2026-12-08)
