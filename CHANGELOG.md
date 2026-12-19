@@ -1,3 +1,10 @@
+# [1.3.0](https://github.com/ivancarlosti/fireconverter/compare/v1.2.0...v1.3.0) (2026-12-19)
+
+
+### Features
+
+* **auth:** preserve converter queue across login redirect ([6b47c0a](https://github.com/ivancarlosti/fireconverter/commit/6b47c0acd1b4afc8fd9399b46c9096a11b8b17d4))
+
 # [1.2.0](https://github.com/ivancarlosti/fireconverter/compare/v1.1.1...v1.2.0) (2026-12-19)
 
 
