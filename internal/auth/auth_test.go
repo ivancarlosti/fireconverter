@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	neturl "net/url"
 	"testing"
 	"time"
 
@@ -52,6 +53,50 @@ func TestSafeReturnTo(t *testing.T) {
 		if got := SafeReturnTo(input); got != want {
 			t.Errorf("SafeReturnTo(%q) = %q, want %q", input, got, want)
 		}
+	}
+}
+
+func TestLogoutURLEndsKeycloakSession(t *testing.T) {
+	manager := New(&config.Config{
+		AuthMethod:          config.AuthKeycloak,
+		KeycloakBaseURL:     "https://sso.example.com",
+		KeycloakRealm:       "realm",
+		KeycloakClientID:    "client",
+		KeycloakRedirectURI: "https://convert.example.com/api/auth/callback",
+	})
+
+	target, err := manager.LogoutURL("id-token-value", "/convert?file=1")
+	if err != nil {
+		t.Fatalf("LogoutURL: %v", err)
+	}
+	parsed, err := neturl.Parse(target)
+	if err != nil {
+		t.Fatalf("parse LogoutURL: %v", err)
+	}
+	if parsed.Path != "/realms/realm/protocol/openid-connect/logout" {
+		t.Fatalf("logout path = %q", parsed.Path)
+	}
+	query := parsed.Query()
+	if query.Get("id_token_hint") != "id-token-value" {
+		t.Errorf("id_token_hint = %q", query.Get("id_token_hint"))
+	}
+	if query.Get("client_id") != "client" {
+		t.Errorf("client_id = %q", query.Get("client_id"))
+	}
+	if query.Get("post_logout_redirect_uri") != "https://convert.example.com/api/auth/callback" {
+		t.Errorf("post_logout_redirect_uri = %q", query.Get("post_logout_redirect_uri"))
+	}
+	if query.Get("state") != "/convert?file=1" {
+		t.Errorf("state = %q", query.Get("state"))
+	}
+
+	target, err = manager.LogoutURL("", "https://evil.example")
+	if err != nil {
+		t.Fatalf("LogoutURL unsafe return: %v", err)
+	}
+	parsed, _ = neturl.Parse(target)
+	if got := parsed.Query().Get("state"); got != "/" {
+		t.Fatalf("unsafe state = %q, want /", got)
 	}
 }
 

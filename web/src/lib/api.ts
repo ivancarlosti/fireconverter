@@ -4,7 +4,7 @@
 // normalised into `ApiError`, whose `code` is the machine readable value the
 // server sends; the UI translates the code and shows the server message as a
 // technical detail.
-import type { FormatsResponse, Health, JobView } from '@/lib/types';
+import type { AuthState, FormatsResponse, Health, JobView } from '@/lib/types';
 
 /** ApiError carries the status and the machine readable code of a failure. */
 export class ApiError extends Error {
@@ -80,6 +80,11 @@ export function getHealth(): Promise<Health> {
 /** getFormats reads the server converter catalogue. */
 export function getFormats(): Promise<FormatsResponse> {
   return request<FormatsResponse>('/api/formats');
+}
+
+/** getAuthSession reads the current browser session without reloading limits. */
+export function getAuthSession(): Promise<AuthState> {
+  return request<AuthState>('/api/auth/session');
 }
 
 /** uploadJob sends a multipart job with real upload progress. */

@@ -74,8 +74,10 @@ exists, `auth.user` is included.
 | `GET` | `/login?next=/path` | Account form or Keycloak redirect; returns to `next`. |
 | `GET` | `/api/auth/session` | Session JSON: `enabled`, `method`, `authenticated`, `user`. |
 | `POST` | `/api/auth/account/login` | Account form target (`login`, `password`, optional captcha, `next`). |
-| `GET` | `/api/auth/callback` | Keycloak redirect URI. |
-| `POST` | `/api/auth/logout` | Clear the session (`204`). |
+| `GET` | `/api/auth/callback` | Keycloak redirect URI (also handles the post-logout return). |
+| `GET` | `/api/auth/logout?next=/path` | Clear the session and, in Keycloak mode, end the Keycloak SSO session before redirecting to `next`. |
+| `POST` | `/api/auth/logout` | Clear the local session (`204`). |
+| `GET` | `/auth/complete` | Popup sign-in landing page; closes the popup and notifies the opener. |
 
 Sessions are HttpOnly cookies; API clients must keep the cookie jar across
 requests.

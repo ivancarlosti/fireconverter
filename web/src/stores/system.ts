@@ -2,7 +2,7 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 
-import { getFormats, getHealth } from '@/lib/api';
+import { getAuthSession, getFormats, getHealth } from '@/lib/api';
 import type { AuthState, FormatsResponse, Health } from '@/lib/types';
 
 const ANONYMOUS_AUTH: AuthState = { enabled: false, method: 'none', authenticated: false };
@@ -56,20 +56,79 @@ export const useSystemStore = defineStore('system', () => {
     return `/login?next=${encodeURIComponent(next)}`;
   }
 
-  /** startLogin sends the browser to the login page and back to this path. */
+  // Sign-in normally runs in a popup so the current tab keeps its queue and
+  // per-file settings in memory. Polling picks up the new session cookie.
+  let authWatchTimer: number | undefined;
+  let authWatchHandler: ((event: MessageEvent) => void) | undefined;
+  let authWatchPopup: Window | null = null;
+
+  function stopAuthWatch(): void {
+    if (authWatchTimer !== undefined) window.clearInterval(authWatchTimer);
+    authWatchTimer = undefined;
+    if (authWatchHandler) window.removeEventListener('message', authWatchHandler);
+    authWatchHandler = undefined;
+    authWatchPopup = null;
+  }
+
+  async function refreshAuthOnce(): Promise<boolean> {
+    try {
+      const session = await getAuthSession();
+      if (session.authenticated && health.value) {
+        health.value = { ...health.value, auth: session };
+      }
+      return session.authenticated;
+    } catch {
+      return false;
+    }
+  }
+
+  function watchLoginPopup(popup: Window): void {
+    authWatchPopup = popup;
+    const finish = (authenticated: boolean): void => {
+      if (authWatchPopup !== popup) return;
+      stopAuthWatch();
+      popup.close();
+      if (authenticated) void load();
+    };
+    authWatchHandler = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin) return;
+      if (!event.data || event.data.type !== 'fireconverter-auth-complete') return;
+      void refreshAuthOnce().then((authenticated) => {
+        if (authenticated) finish(true);
+      });
+    };
+    window.addEventListener('message', authWatchHandler);
+    authWatchTimer = window.setInterval(() => {
+      if (authWatchPopup !== popup) return;
+      if (popup.closed) {
+        void refreshAuthOnce().then((authenticated) => finish(authenticated));
+        return;
+      }
+      void refreshAuthOnce().then((authenticated) => {
+        if (authenticated) finish(true);
+      });
+    }, 500);
+  }
+
+  /** startLogin signs in without navigating the current tab away when a popup
+   * is allowed; otherwise it falls back to the regular full-page redirect. */
   function startLogin(): void {
-    window.location.assign(loginUrl());
+    stopAuthWatch();
+    const popup = window.open(
+      `/login?next=${encodeURIComponent('/auth/complete')}`,
+      'fireconverter_auth',
+      'popup=yes,width=520,height=720,resizable=yes,scrollbars=yes',
+    );
+    if (!popup) {
+      window.location.assign(loginUrl());
+      return;
+    }
+    watchLoginPopup(popup);
   }
 
   async function logout(): Promise<void> {
-    try {
-      await fetch('/api/auth/logout', {
-        method: 'POST',
-        headers: { Accept: 'application/json' },
-      });
-    } finally {
-      await load();
-    }
+    const next = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    window.location.assign(`/api/auth/logout?next=${encodeURIComponent(next)}`);
   }
 
   return {

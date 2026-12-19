@@ -54,9 +54,11 @@ var (
 	ErrUnauthorized       = errors.New("authentication required")
 )
 
-// Session is one signed-in browser.
+// Session is one signed-in browser. IDToken is only needed for RP-initiated
+// logout at Keycloak and never leaves the server except in that redirect.
 type Session struct {
 	User      string
+	IDToken   string
 	ExpiresAt time.Time
 }
 
@@ -179,7 +181,7 @@ func (m *Manager) LoginAccount(ctx context.Context, login, password, captcha, cl
 			return "", Session{}, err
 		}
 	}
-	token, session, err := m.newSession(m.cfg.AccountLogin)
+	token, session, err := m.newSession(m.cfg.AccountLogin, "")
 	if err != nil {
 		return "", Session{}, err
 	}
@@ -220,13 +222,14 @@ func (m *Manager) verifyRecaptcha(ctx context.Context, token, clientIP string) e
 	return nil
 }
 
-func (m *Manager) newSession(user string) (string, Session, error) {
+func (m *Manager) newSession(user, idToken string) (string, Session, error) {
 	token, err := randomToken(sessionTokenBytes)
 	if err != nil {
 		return "", Session{}, err
 	}
 	session := Session{
 		User:      user,
+		IDToken:   idToken,
 		ExpiresAt: time.Now().Add(m.SessionTTL()),
 	}
 	now := time.Now()
@@ -316,11 +319,32 @@ func (m *Manager) CompleteKeycloak(ctx context.Context, code, state string) (str
 	if user == "" || !Allowed(m.cfg.KeycloakAccounts, user) {
 		return "", Session{}, flow.ReturnTo, ErrForbidden
 	}
-	token, session, err := m.newSession(user)
+	token, session, err := m.newSession(user, tokenResponse.IDToken)
 	if err != nil {
 		return "", Session{}, flow.ReturnTo, err
 	}
 	return token, session, flow.ReturnTo, nil
+}
+
+// LogoutURL builds the Keycloak RP-initiated logout URL. The end-session
+// endpoint closes the Keycloak SSO session so the next sign-in can pick a
+// different account. It redirects back through the registered callback URI
+// with the safe return path in state.
+func (m *Manager) LogoutURL(idToken, returnTo string) (string, error) {
+	if m == nil || m.cfg == nil || m.cfg.AuthMethod != config.AuthKeycloak {
+		return "", ErrAuthFailed
+	}
+	query := url.Values{
+		"client_id": {m.cfg.KeycloakClientID},
+	}
+	if idToken != "" {
+		query.Set("id_token_hint", idToken)
+	}
+	if m.cfg.KeycloakRedirectURI != "" {
+		query.Set("post_logout_redirect_uri", m.cfg.KeycloakRedirectURI)
+		query.Set("state", SafeReturnTo(returnTo))
+	}
+	return m.keycloakEndpoint("logout") + "?" + query.Encode(), nil
 }
 
 type tokenResponse struct {

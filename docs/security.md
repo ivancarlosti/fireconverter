@@ -26,7 +26,9 @@ conversion, the SPA and the read-only capability endpoints stay public.
   known defaults. Optional reCAPTCHA is verified server-side.
 - Keycloak mode runs the OIDC authorization-code flow, validates the ID-token
   signature against the realm JWKS plus `iss`, `aud`, `exp` and `nonce`, and
-  enforces an e-mail/domain allow-list.
+  enforces an e-mail/domain allow-list. RP-initiated logout redirects to the
+  realm end-session endpoint with `id_token_hint`, so the Keycloak SSO session
+  is closed too.
 - Sessions are 256-bit random tokens kept in memory, sent in an `HttpOnly`,
   `SameSite=Lax` cookie (`Secure` when `APP_URL` is https). There is no token in
   JavaScript and a restart signs everyone out.

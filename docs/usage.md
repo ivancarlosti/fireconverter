@@ -105,6 +105,7 @@ short 320×180 clip is a good first test.
 | `target_too_small` | Increase the target; the error reports the minimum. |
 | `target_missed` | The encoder could not reach the cap even after retrying; increase the target slightly. |
 | Upload rejected with `too_large` | Raise `MAX_UPLOAD_MB` or use the local engine. |
-| *Sign in* appears for the server engine | The instance set `AUTH_METHOD=account` or `keycloak`; sign in once and you return to the same page. Local conversion stays available without an account. |
+| *Sign in* appears for the server engine | The instance set `AUTH_METHOD=account` or `keycloak`; sign in opens in a popup so selected files and per-file settings stay in the tab. Local conversion stays available without an account. |
+| Sign out keeps signing in as the same account | Keycloak mode ends the Keycloak SSO session on sign out; make sure the Keycloak client allows `KEYCLOAK_REDIRECT_URI` as a Valid Post Logout Redirect URI (or inherits Valid Redirect URIs). |
 | Keycloak says redirect URI is invalid | Register `KEYCLOAK_REDIRECT_URI` in the Keycloak client and keep `APP_URL` on the public https origin. |
 | Result disappears after a while | `JOB_RETENTION_HOURS` expired; reconvert. `0` deletes the output as soon as it is ready. |

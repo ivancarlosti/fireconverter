@@ -92,9 +92,17 @@ the e-mail/domain allow-list. `KEYCLOAK_REDIRECT_URI` must also be registered in
 the Keycloak client. Behind a TLS proxy set `APP_URL=https://…` so the session
 cookie is `Secure`.
 
+Signing out ends the Keycloak SSO session through its `end_session_endpoint`
+(using the ID token as `id_token_hint`) and then returns to the current page via
+`KEYCLOAK_REDIRECT_URI`, which must be allowed as a Valid Redirect URI or Valid
+Post Logout Redirect URI in the Keycloak client. The next sign-in can then pick
+another account.
+
 Sessions are opaque random tokens in memory, delivered in an HttpOnly,
 SameSite=Lax cookie. A restart signs everyone out; no token is stored in
-JavaScript.
+JavaScript. Sign-in opens in a small popup so the converter tab keeps its
+selected files and per-file settings; if the browser blocks popups it falls back
+to the normal redirect.
 
 ## Docker Compose
 

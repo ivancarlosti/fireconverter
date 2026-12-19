@@ -10,6 +10,10 @@ import (
 	"github.com/ivancarlosti/fireconverter/internal/auth"
 )
 
+// authCompletePath is where a popup sign-in lands. The page tells the opener
+// the result and closes itself so the converter tab keeps its files and settings.
+const authCompletePath = "/auth/complete"
+
 // loginTemplate is a small standalone page. The SPA is deliberately not used:
 // the page must load before the API is authorized and must never depend on the
 // JavaScript bundle or on a session.
@@ -74,18 +78,78 @@ var loginTemplate = template.Must(template.New("login").Parse(`<!doctype html>
     {{else}}
     <p class="footer"><a href="/login?next={{.Next}}">Try again</a></p>
     {{end}}
+    {{if .Popup}}
+    <p class="footer"><a href="{{.CompletePath}}?canceled=1">Cancel sign-in</a></p>
+    {{else}}
     <p class="footer"><a href="/">Continue without signing in</a></p>
+    {{end}}
   </main>
 </body>
 </html>`))
 
+// authCompleteTemplate is the lightweight popup landing page. It uses an
+// external script so the strict Content-Security-Policy still forbids inline JS.
+var authCompleteTemplate = template.Must(template.New("auth-complete").Parse(`<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · FireConverter</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 1.5rem;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: #f5f5f4; color: #1c1917; }
+    main { width: 100%; max-width: 24rem; background: #fff; border: 1px solid #e7e5e4;
+      border-radius: 0.9rem; padding: 1.75rem; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,.06); }
+    h1 { margin: 0 0 .5rem; font-size: 1.25rem; }
+    p { margin: 0; color: #78716c; font-size: .875rem; line-height: 1.5; }
+    a { color: #ea580c; }
+    @media (prefers-color-scheme: dark) {
+      body { background: #0c0a09; color: #fafaf9; }
+      main { background: #1c1917; border-color: #292524; box-shadow: none; }
+      p { color: #a8a29e; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    {{if .Canceled}}
+    <h1>Sign-in canceled</h1>
+    {{else}}
+    <h1>You are signed in</h1>
+    {{end}}
+    <p id="fallback" hidden>You can close this window and return to FireConverter. <a href="/">Back to FireConverter</a></p>
+  </main>
+  <script src="/auth/complete.js"></script>
+</body>
+</html>`))
+
+// authCompleteScript asks the opener to refresh its auth state and closes the
+// popup. If the browser prevents closing, a short fallback text is revealed.
+const authCompleteScript = `(function () {
+  var canceled = window.location.search.indexOf("canceled=") !== -1;
+  try {
+    if (!canceled && window.opener && !window.opener.closed) {
+      window.opener.postMessage({ type: "fireconverter-auth-complete" }, window.location.origin);
+    }
+  } catch (error) {}
+  window.close();
+  window.setTimeout(function () {
+    var fallback = document.getElementById("fallback");
+    if (fallback) fallback.hidden = false;
+  }, 250);
+})();`
+
 type loginPageData struct {
-	Next        string
-	Login       string
-	Error       string
-	ShowCaptcha bool
-	SiteKey     string
-	AccountForm bool
+	Next         string
+	Login        string
+	Error        string
+	ShowCaptcha  bool
+	SiteKey      string
+	AccountForm  bool
+	Popup        bool
+	CompletePath string
 }
 
 // withCaptcha fills the fields the template needs without duplicating the
@@ -94,6 +158,8 @@ func (s *Server) withCaptcha(data loginPageData) loginPageData {
 	data.ShowCaptcha = s.auth.RecaptchaEnabled()
 	data.SiteKey = s.auth.RecaptchaSiteKey()
 	data.AccountForm = s.auth.Method() == "account"
+	data.Popup = data.Next == authCompletePath
+	data.CompletePath = authCompletePath
 	return data
 }
 
@@ -167,6 +233,12 @@ func (s *Server) handleKeycloakCallback(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	query := r.URL.Query()
+	// A post-logout redirect comes back through this registered URI with only
+	// the safe return path in state; there is no authorization code to exchange.
+	if query.Get("code") == "" && query.Get("error") == "" && query.Get("state") != "" {
+		http.Redirect(w, r, auth.SafeReturnTo(query.Get("state")), http.StatusSeeOther)
+		return
+	}
 	state := query.Get("state")
 	stateCookie, cookieErr := r.Cookie(auth.StateCookie)
 	if cookieErr != nil || stateCookie.Value == "" || stateCookie.Value != state {
@@ -210,19 +282,44 @@ func (s *Server) handleAuthSession(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, payload)
 }
 
-// handleLogout clears the session cookie. POST is used by the SPA; GET lets a
-// plain link sign out and return to a page.
+// handleLogout clears the session cookie. POST only clears the local session.
+// GET also ends the Keycloak SSO session before returning to the requested page.
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
+	session, _ := s.auth.Session(r)
 	if cookie, err := r.Cookie(auth.SessionCookie); err == nil {
 		s.auth.Logout(cookie.Value)
 	}
 	s.clearSessionCookie(w, r)
 	if r.Method == http.MethodGet {
 		next := auth.SafeReturnTo(r.URL.Query().Get("next"))
+		if s.auth.Method() == "keycloak" {
+			if target, err := s.auth.LogoutURL(session.IDToken, next); err == nil {
+				http.Redirect(w, r, target, http.StatusSeeOther)
+				return
+			}
+		}
 		http.Redirect(w, r, next, http.StatusSeeOther)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// handleAuthComplete renders the popup landing page after a successful or
+// canceled sign-in.
+func (s *Server) handleAuthComplete(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	_ = authCompleteTemplate.Execute(w, map[string]bool{
+		"Canceled": r.URL.Query().Get("canceled") != "",
+	})
+}
+
+// handleAuthCompleteScript serves the external script used by the popup landing
+// page without weakening the Content-Security-Policy for inline scripts.
+func (s *Server) handleAuthCompleteScript(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write([]byte(authCompleteScript))
 }
 
 func (s *Server) setSessionCookie(w http.ResponseWriter, r *http.Request, token string, expires time.Time) {

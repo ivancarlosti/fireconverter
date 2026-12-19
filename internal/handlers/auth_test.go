@@ -85,6 +85,102 @@ func TestAccountLoginSetsSessionAndReturnsToNext(t *testing.T) {
 	}
 }
 
+func TestLogoutGETRedirectsToNextAndClearsCookie(t *testing.T) {
+	handler := newAuthServer().Handler()
+	request := httptest.NewRequest(http.MethodGet, "/api/auth/logout?next=/convert", nil)
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
+
+	if recorder.Code != http.StatusSeeOther {
+		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusSeeOther)
+	}
+	if location := recorder.Header().Get("Location"); location != "/convert" {
+		t.Fatalf("Location = %q", location)
+	}
+	var cleared bool
+	for _, cookie := range recorder.Result().Cookies() {
+		if cookie.Name == "fireconverter_session" && cookie.MaxAge < 0 {
+			cleared = true
+		}
+	}
+	if !cleared {
+		t.Fatal("the session cookie was not cleared")
+	}
+}
+
+func TestLogoutGETKeycloakEndsSSOSession(t *testing.T) {
+	server := New(&config.Config{
+		AppURL:              "http://localhost:3000",
+		WorkDir:             "/tmp/fireconverter-test",
+		LogLevel:            "error",
+		AuthMethod:          config.AuthKeycloak,
+		KeycloakBaseURL:     "https://sso.example.com",
+		KeycloakRealm:       "realm",
+		KeycloakClientID:    "client",
+		KeycloakRedirectURI: "http://localhost:3000/api/auth/callback",
+		AuthSessionTTL:      time.Hour,
+		MaxConcurrentJobs:   1,
+		MaxJobsPerIP:        1,
+	}, nil, nil)
+	request := httptest.NewRequest(http.MethodGet, "/api/auth/logout?next=/convert", nil)
+	recorder := httptest.NewRecorder()
+	server.Handler().ServeHTTP(recorder, request)
+
+	if recorder.Code != http.StatusSeeOther {
+		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusSeeOther)
+	}
+	location := recorder.Header().Get("Location")
+	parsed, err := url.Parse(location)
+	if err != nil {
+		t.Fatalf("Location %q: %v", location, err)
+	}
+	if parsed.Host != "sso.example.com" || parsed.Path != "/realms/realm/protocol/openid-connect/logout" {
+		t.Fatalf("logout Location = %q", location)
+	}
+	query := parsed.Query()
+	if query.Get("client_id") != "client" || query.Get("state") != "/convert" {
+		t.Fatalf("logout query = %v", query)
+	}
+	if query.Get("post_logout_redirect_uri") != "http://localhost:3000/api/auth/callback" {
+		t.Fatalf("post_logout_redirect_uri = %q", query.Get("post_logout_redirect_uri"))
+	}
+}
+
+func TestKeycloakCallbackPostLogoutReturnsToSafePage(t *testing.T) {
+	server := New(&config.Config{
+		AuthMethod: config.AuthKeycloak,
+	}, nil, nil)
+	request := httptest.NewRequest(http.MethodGet, "/api/auth/callback?state=%2Fconvert%3Ffile%3D1", nil)
+	recorder := httptest.NewRecorder()
+	server.handleKeycloakCallback(recorder, request)
+
+	if recorder.Code != http.StatusSeeOther {
+		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusSeeOther)
+	}
+	if location := recorder.Header().Get("Location"); location != "/convert?file=1" {
+		t.Fatalf("Location = %q", location)
+	}
+}
+
+func TestAuthCompletePageAndScript(t *testing.T) {
+	handler := newAuthServer().Handler()
+
+	page := httptest.NewRecorder()
+	handler.ServeHTTP(page, httptest.NewRequest(http.MethodGet, "/auth/complete", nil))
+	if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), `src="/auth/complete.js"`) {
+		t.Fatalf("completion page = %d %s", page.Code, page.Body.String())
+	}
+
+	script := httptest.NewRecorder()
+	handler.ServeHTTP(script, httptest.NewRequest(http.MethodGet, "/auth/complete.js", nil))
+	if script.Code != http.StatusOK || !strings.Contains(script.Body.String(), "window.close()") {
+		t.Fatalf("completion script = %d %s", script.Code, script.Body.String())
+	}
+	if got := script.Header().Get("Content-Type"); got != "text/javascript; charset=utf-8" {
+		t.Fatalf("script Content-Type = %q", got)
+	}
+}
+
 func TestAccountLoginRejectsWrongPassword(t *testing.T) {
 	handler := newAuthServer().Handler()
 	form := url.Values{"login": {"admin@example.com"}, "password": {"not-the-password"}}
