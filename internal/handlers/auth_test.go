@@ -162,25 +162,6 @@ func TestKeycloakCallbackPostLogoutReturnsToSafePage(t *testing.T) {
 	}
 }
 
-func TestAuthCompletePageAndScript(t *testing.T) {
-	handler := newAuthServer().Handler()
-
-	page := httptest.NewRecorder()
-	handler.ServeHTTP(page, httptest.NewRequest(http.MethodGet, "/auth/complete", nil))
-	if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), `src="/auth/complete.js"`) {
-		t.Fatalf("completion page = %d %s", page.Code, page.Body.String())
-	}
-
-	script := httptest.NewRecorder()
-	handler.ServeHTTP(script, httptest.NewRequest(http.MethodGet, "/auth/complete.js", nil))
-	if script.Code != http.StatusOK || !strings.Contains(script.Body.String(), "window.close()") {
-		t.Fatalf("completion script = %d %s", script.Code, script.Body.String())
-	}
-	if got := script.Header().Get("Content-Type"); got != "text/javascript; charset=utf-8" {
-		t.Fatalf("script Content-Type = %q", got)
-	}
-}
-
 func TestAccountLoginRejectsWrongPassword(t *testing.T) {
 	handler := newAuthServer().Handler()
 	form := url.Values{"login": {"admin@example.com"}, "password": {"not-the-password"}}

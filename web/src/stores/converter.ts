@@ -16,6 +16,7 @@ import { formatBytes } from '@/lib/format';
 import { canPreviewImage, probeMedia } from '@/lib/media';
 import { kindOf, outputName, supportsTarget } from '@/lib/formats';
 import { buildPlan, targetBytesFromMB } from '@/lib/plan';
+import { saveQueueSnapshot, takeQueueSnapshot } from '@/lib/sessionSnapshot';
 import type { FileItem, FileSettings, FileStatus, MediaKind, Plan } from '@/lib/types';
 import { useFeedbackStore } from '@/stores/feedback';
 import { useSettingsStore } from '@/stores/settings';
@@ -82,8 +83,73 @@ export const useConverterStore = defineStore('converter', () => {
     avifAvailable.value = supported;
   });
 
+  system.setBeforeLogin(() => saveQueueSnapshot(files.value));
+
   function fileById(id: string): FileItem | undefined {
     return files.value.find((item) => item.id === id);
+  }
+
+  /** restorePendingSnapshot brings back files and per-file settings saved just
+   * before the sign-in redirect. */
+  async function restorePendingSnapshot(): Promise<void> {
+    const snapshot = await takeQueueSnapshot();
+    if (!snapshot || snapshot.items.length === 0) return;
+    const avif = await supportsAvif();
+    avifAvailable.value = avif;
+
+    const restored: FileItem[] = [];
+    const pendingProbes: Array<{ item: FileItem; file: File; kind: MediaKind }> = [];
+    for (const saved of snapshot.items) {
+      const blob = saved.file;
+      if (!blob) continue;
+      const file =
+        blob instanceof File
+          ? blob
+          : new File([blob], saved.fileName || saved.name || 'media', {
+              type: saved.fileType || '',
+              lastModified: saved.fileLastModified || Date.now(),
+            });
+      const kind = kindOfFile(file) ?? saved.kind;
+      if (!kind) continue;
+      const status: FileStatus =
+        saved.status === 'error' || saved.status === 'canceled' ? saved.status : 'ready';
+      const item: FileItem = {
+        id: saved.id || crypto.randomUUID(),
+        file,
+        kind,
+        name: saved.name || file.name,
+        size: file.size || saved.size,
+        status,
+        progress: 0,
+        stage: status === 'error' ? 'failed' : status === 'canceled' ? 'canceled' : 'ready',
+        warnings: saved.warnings ?? [],
+        settings: saved.settings,
+        probe: saved.probe,
+        errorCode: saved.errorCode,
+        errorMessage: saved.errorMessage,
+      };
+      if (canPreviewImage(kind, file)) {
+        item.previewUrl = URL.createObjectURL(file);
+      }
+      restored.push(item);
+      if (!item.probe) pendingProbes.push({ item, file, kind });
+    }
+
+    const free = MAX_FILES - files.value.length;
+    if (free <= 0) return;
+    const accepted = restored.slice(0, free);
+    files.value = [...files.value, ...accepted];
+    for (const { item, file, kind } of pendingProbes) {
+      if (!fileById(item.id)) continue;
+      void probeMedia(file, kind).then((probe) => {
+        const current = fileById(item.id);
+        if (!current) return;
+        current.probe = probe;
+        if (kind === 'video' && current.settings.engine === 'server' && !system.serverAvailable) {
+          current.settings.engine = 'local';
+        }
+      });
+    }
   }
 
   async function addFiles(input: File[]): Promise<void> {
@@ -850,6 +916,7 @@ export const useConverterStore = defineStore('converter', () => {
     canConvertAll,
     maxFiles: MAX_FILES,
     addFiles,
+    restorePendingSnapshot,
     updateSettings,
     resetFileSettings,
     removeFile,

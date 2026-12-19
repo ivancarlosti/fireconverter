@@ -54,7 +54,8 @@ function update(patch: Partial<FileSettings>): void {
 function onEngine(value: string | number): void {
   const engine = value as Engine;
   if (engine === 'server' && system.authRequired) {
-    // Sign-in returns to this exact page; local conversion stays available.
+    // Keep the choice in the restored snapshot so no second click is needed.
+    update({ engine: 'server' });
     system.startLogin();
     return;
   }

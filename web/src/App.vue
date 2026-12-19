@@ -27,6 +27,7 @@ function beforeUnload(event: BeforeUnloadEvent): void {
 
 onMounted(() => {
   void system.load();
+  void converter.restorePendingSnapshot();
   window.addEventListener('beforeunload', beforeUnload);
 });
 

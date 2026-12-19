@@ -2,7 +2,7 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 
-import { getAuthSession, getFormats, getHealth } from '@/lib/api';
+import { getFormats, getHealth } from '@/lib/api';
 import type { AuthState, FormatsResponse, Health } from '@/lib/types';
 
 const ANONYMOUS_AUTH: AuthState = { enabled: false, method: 'none', authenticated: false };
@@ -56,74 +56,29 @@ export const useSystemStore = defineStore('system', () => {
     return `/login?next=${encodeURIComponent(next)}`;
   }
 
-  // Sign-in normally runs in a popup so the current tab keeps its queue and
-  // per-file settings in memory. Polling picks up the new session cookie.
-  let authWatchTimer: number | undefined;
-  let authWatchHandler: ((event: MessageEvent) => void) | undefined;
-  let authWatchPopup: Window | null = null;
+  // The converter registers a hook that snapshots the selected files and
+  // per-file settings before the login redirect leaves this page.
+  let beforeLogin: (() => Promise<void> | void) | null = null;
+  let loginPending = false;
 
-  function stopAuthWatch(): void {
-    if (authWatchTimer !== undefined) window.clearInterval(authWatchTimer);
-    authWatchTimer = undefined;
-    if (authWatchHandler) window.removeEventListener('message', authWatchHandler);
-    authWatchHandler = undefined;
-    authWatchPopup = null;
+  function setBeforeLogin(hook: () => Promise<void> | void): void {
+    beforeLogin = hook;
   }
 
-  async function refreshAuthOnce(): Promise<boolean> {
+  async function navigateToLogin(): Promise<void> {
+    if (loginPending) return;
+    loginPending = true;
     try {
-      const session = await getAuthSession();
-      if (session.authenticated && health.value) {
-        health.value = { ...health.value, auth: session };
-      }
-      return session.authenticated;
+      await beforeLogin?.();
     } catch {
-      return false;
+      // Losing the queue is better than blocking sign-in.
     }
+    window.location.assign(loginUrl());
   }
 
-  function watchLoginPopup(popup: Window): void {
-    authWatchPopup = popup;
-    const finish = (authenticated: boolean): void => {
-      if (authWatchPopup !== popup) return;
-      stopAuthWatch();
-      popup.close();
-      if (authenticated) void load();
-    };
-    authWatchHandler = (event: MessageEvent) => {
-      if (event.origin !== window.location.origin) return;
-      if (!event.data || event.data.type !== 'fireconverter-auth-complete') return;
-      void refreshAuthOnce().then((authenticated) => {
-        if (authenticated) finish(true);
-      });
-    };
-    window.addEventListener('message', authWatchHandler);
-    authWatchTimer = window.setInterval(() => {
-      if (authWatchPopup !== popup) return;
-      if (popup.closed) {
-        void refreshAuthOnce().then((authenticated) => finish(authenticated));
-        return;
-      }
-      void refreshAuthOnce().then((authenticated) => {
-        if (authenticated) finish(true);
-      });
-    }, 500);
-  }
-
-  /** startLogin signs in without navigating the current tab away when a popup
-   * is allowed; otherwise it falls back to the regular full-page redirect. */
+  /** startLogin saves the current queue and sends this tab to the login page. */
   function startLogin(): void {
-    stopAuthWatch();
-    const popup = window.open(
-      `/login?next=${encodeURIComponent('/auth/complete')}`,
-      'fireconverter_auth',
-      'popup=yes,width=520,height=720,resizable=yes,scrollbars=yes',
-    );
-    if (!popup) {
-      window.location.assign(loginUrl());
-      return;
-    }
-    watchLoginPopup(popup);
+    void navigateToLogin();
   }
 
   async function logout(): Promise<void> {
@@ -149,6 +104,7 @@ export const useSystemStore = defineStore('system', () => {
     load,
     resolveEngine,
     loginUrl,
+    setBeforeLogin,
     startLogin,
     logout,
   };

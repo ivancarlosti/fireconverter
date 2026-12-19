@@ -39,8 +39,6 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/auth/callback", s.handleKeycloakCallback)
 	mux.HandleFunc("POST /api/auth/logout", s.handleLogout)
 	mux.HandleFunc("GET /api/auth/logout", s.handleLogout)
-	mux.HandleFunc("GET "+authCompletePath, s.handleAuthComplete)
-	mux.HandleFunc("GET /auth/complete.js", s.handleAuthCompleteScript)
 
 	// Only server conversion needs the login. Health, formats and the SPA stay
 	// public so on-device conversion works on an instance with auth enabled.

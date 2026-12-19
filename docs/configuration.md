@@ -100,9 +100,9 @@ another account.
 
 Sessions are opaque random tokens in memory, delivered in an HttpOnly,
 SameSite=Lax cookie. A restart signs everyone out; no token is stored in
-JavaScript. Sign-in opens in a small popup so the converter tab keeps its
-selected files and per-file settings; if the browser blocks popups it falls back
-to the normal redirect.
+JavaScript. Sign-in returns to the current page in the same tab; selected files
+and per-file settings are snapshotted in IndexedDB for that navigation and
+restored when the login redirect comes back.
 
 ## Docker Compose
 

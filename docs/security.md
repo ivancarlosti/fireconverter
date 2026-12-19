@@ -58,6 +58,9 @@ leaves the browser even on a shared instance.
   an explicitly configured login captcha, whose Google hosts are added to the
   CSP; without it the policy is unchanged.
 - **Object URLs**: revoked when a card is removed/reset.
+- **Login navigation snapshot**: before redirecting to the login page, the queue
+  and per-file settings are temporarily stored in IndexedDB/sessionStorage and
+  deleted as soon as the browser returns. They never leave the browser.
 - **No token in JavaScript**: the app uses same-origin requests only.
 
 ## Upload handling
