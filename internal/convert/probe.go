@@ -119,7 +119,7 @@ func ProbeFile(ctx context.Context, ffprobePath, path string) (*Probe, error) {
 				probe.Audio = &AudioInfo{
 					Codec:      stream.CodecName,
 					Channels:   stream.Channels,
-					SampleRate: int(parseInt64(stream.SampleRate)),
+					SampleRate: parseInt(stream.SampleRate),
 					BitRate:    parseInt64(stream.BitRate),
 				}
 				probe.HasAudio = true
@@ -161,6 +161,18 @@ func parseFloat(value string) float64 {
 	}
 	parsed, err := strconv.ParseFloat(value, 64)
 	if err != nil || math.IsNaN(parsed) || math.IsInf(parsed, 0) {
+		return 0
+	}
+	return parsed
+}
+
+func parseInt(value string) int {
+	value = strings.TrimSpace(value)
+	if value == "" || value == "N/A" {
+		return 0
+	}
+	parsed, err := strconv.Atoi(value)
+	if err != nil || parsed < 0 {
 		return 0
 	}
 	return parsed
