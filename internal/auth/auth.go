@@ -588,24 +588,51 @@ func Allowed(accounts []string, email string) bool {
 	return false
 }
 
+// IsLocalURL reports whether value is a same-origin absolute path that is safe
+// to use as a redirect target. It rejects absolute and protocol-relative URLs,
+// backslashes, control characters and their percent-encoded forms, which
+// browsers may normalise into a different host.
+func IsLocalURL(value string) bool {
+	if value == "" || value[0] != '/' {
+		return false
+	}
+	if len(value) > 1 && (value[1] == '/' || value[1] == '\\') {
+		return false
+	}
+	for i := 0; i < len(value); i++ {
+		if value[i] < 0x20 || value[i] == 0x7f || value[i] == '\\' {
+			return false
+		}
+	}
+	lower := strings.ToLower(value)
+	if strings.Contains(lower, "%5c") || strings.Contains(lower, "%0d") || strings.Contains(lower, "%0a") {
+		return false
+	}
+	parsed, err := url.Parse(value)
+	if err != nil || parsed.IsAbs() || parsed.Host != "" || parsed.Scheme != "" || parsed.User != nil || parsed.Opaque != "" {
+		return false
+	}
+	if parsed.Path == "" || parsed.Path[0] != '/' {
+		return false
+	}
+	if len(parsed.Path) > 1 && (parsed.Path[1] == '/' || parsed.Path[1] == '\\') {
+		return false
+	}
+	if strings.Contains(parsed.Path, "\\") {
+		return false
+	}
+	// Never bounce back into the login page; that would loop after a sign-in.
+	if parsed.Path == "/login" {
+		return false
+	}
+	return true
+}
+
 // SafeReturnTo keeps a post-login redirect on this origin and rejects protocol
 // relative or absolute URLs that could be used as an open redirect.
 func SafeReturnTo(value string) string {
 	value = strings.TrimSpace(value)
-	if value == "" || !strings.HasPrefix(value, "/") || strings.HasPrefix(value, "//") {
-		return "/"
-	}
-	lower := strings.ToLower(value)
-	if strings.ContainsAny(value, "\\\r\n\t") ||
-		strings.Contains(lower, "%5c") || strings.Contains(lower, "%0d") || strings.Contains(lower, "%0a") {
-		return "/"
-	}
-	parsed, err := url.Parse(value)
-	if err != nil || parsed.IsAbs() || parsed.Host != "" {
-		return "/"
-	}
-	// Never bounce back into the login page; that would loop after a sign-in.
-	if parsed.Path == "/login" {
+	if !IsLocalURL(value) {
 		return "/"
 	}
 	return value

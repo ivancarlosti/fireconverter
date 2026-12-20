@@ -40,18 +40,48 @@ func TestSafeReturnTo(t *testing.T) {
 	cases := map[string]string{
 		"/":                      "/",
 		"/convert?file=1#result": "/convert?file=1#result",
+		" /convert ":             "/convert",
 		"":                       "/",
 		"convert":                "/",
 		"//evil.example":         "/",
+		"///evil.example":        "/",
 		"https://evil.example":   "/",
+		"javascript:alert(1)":    "/",
 		"/login?next=/convert":   "/",
 		"/\\evil.example":        "/",
 		"/%5cevil.example":       "/",
+		"/%2f%2fevil.example":    "/",
 		"/%0d%0aLocation:evil":   "/",
+		"/con\r\nvert":           "/",
+		"/con\tvert":             "/",
 	}
 	for input, want := range cases {
 		if got := SafeReturnTo(input); got != want {
 			t.Errorf("SafeReturnTo(%q) = %q, want %q", input, got, want)
+		}
+	}
+}
+
+func TestIsLocalURL(t *testing.T) {
+	allowed := []string{"/", "/convert?file=1#result", "/jobs/abc"}
+	for _, input := range allowed {
+		if !IsLocalURL(input) {
+			t.Errorf("IsLocalURL(%q) = false, want true", input)
+		}
+	}
+	rejected := []string{
+		"",
+		"convert",
+		"//evil.example",
+		"/\\evil.example",
+		"/%5cevil.example",
+		"https://evil.example",
+		"/login",
+		"/convert\n",
+	}
+	for _, input := range rejected {
+		if IsLocalURL(input) {
+			t.Errorf("IsLocalURL(%q) = true, want false", input)
 		}
 	}
 }
