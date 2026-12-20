@@ -97,15 +97,26 @@ func (s *Server) withCaptcha(data loginPageData) loginPageData {
 	return data
 }
 
+// redirectLocal sends the browser to a same-origin path. The explicit guard
+// keeps request-controlled targets from turning into an open redirect and
+// makes the validation visible to static analysis at the redirect sink.
+func redirectLocal(w http.ResponseWriter, r *http.Request, target string, status int) {
+	if auth.IsLocalURL(target) {
+		http.Redirect(w, r, target, status)
+		return
+	}
+	http.Redirect(w, r, "/", status)
+}
+
 // handleLoginPage renders the account form or starts the Keycloak redirect.
 func (s *Server) handleLoginPage(w http.ResponseWriter, r *http.Request) {
 	next := auth.SafeReturnTo(r.URL.Query().Get("next"))
 	if !s.auth.Enabled() {
-		http.Redirect(w, r, next, http.StatusFound)
+		redirectLocal(w, r, next, http.StatusFound)
 		return
 	}
 	if _, ok := s.auth.Session(r); ok {
-		http.Redirect(w, r, next, http.StatusFound)
+		redirectLocal(w, r, next, http.StatusFound)
 		return
 	}
 
@@ -121,7 +132,7 @@ func (s *Server) handleLoginPage(w http.ResponseWriter, r *http.Request) {
 		s.setStateCookie(w, r, state)
 		http.Redirect(w, r, authorizeURL, http.StatusFound)
 	default:
-		http.Redirect(w, r, next, http.StatusFound)
+		redirectLocal(w, r, next, http.StatusFound)
 	}
 }
 
@@ -157,7 +168,7 @@ func (s *Server) handleAccountLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.setSessionCookie(w, r, token, session.ExpiresAt)
-	http.Redirect(w, r, next, http.StatusSeeOther)
+	redirectLocal(w, r, next, http.StatusSeeOther)
 }
 
 // handleKeycloakCallback finishes the OIDC authorization-code flow.
@@ -170,7 +181,7 @@ func (s *Server) handleKeycloakCallback(w http.ResponseWriter, r *http.Request) 
 	// A post-logout redirect comes back through this registered URI with only
 	// the safe return path in state; there is no authorization code to exchange.
 	if query.Get("code") == "" && query.Get("error") == "" && query.Get("state") != "" {
-		http.Redirect(w, r, auth.SafeReturnTo(query.Get("state")), http.StatusSeeOther)
+		redirectLocal(w, r, auth.SafeReturnTo(query.Get("state")), http.StatusSeeOther)
 		return
 	}
 	state := query.Get("state")
@@ -199,7 +210,7 @@ func (s *Server) handleKeycloakCallback(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	s.setSessionCookie(w, r, token, session.ExpiresAt)
-	http.Redirect(w, r, auth.SafeReturnTo(next), http.StatusSeeOther)
+	redirectLocal(w, r, auth.SafeReturnTo(next), http.StatusSeeOther)
 }
 
 // handleAuthSession tells the SPA whether server conversion needs a login.
@@ -232,7 +243,7 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		http.Redirect(w, r, next, http.StatusSeeOther)
+		redirectLocal(w, r, next, http.StatusSeeOther)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

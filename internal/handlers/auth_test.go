@@ -162,6 +162,50 @@ func TestKeycloakCallbackPostLogoutReturnsToSafePage(t *testing.T) {
 	}
 }
 
+func TestLogoutGETRejectsExternalNext(t *testing.T) {
+	handler := newAuthServer().Handler()
+	request := httptest.NewRequest(http.MethodGet, "/api/auth/logout?next=//evil.example", nil)
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
+
+	if recorder.Code != http.StatusSeeOther {
+		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusSeeOther)
+	}
+	if location := recorder.Header().Get("Location"); location != "/" {
+		t.Fatalf("Location = %q, want /", location)
+	}
+}
+
+func TestKeycloakCallbackPostLogoutRejectsExternalState(t *testing.T) {
+	server := New(&config.Config{
+		AuthMethod: config.AuthKeycloak,
+	}, nil, nil)
+	request := httptest.NewRequest(http.MethodGet, "/api/auth/callback?state=%2F%2Fevil.example", nil)
+	recorder := httptest.NewRecorder()
+	server.handleKeycloakCallback(recorder, request)
+
+	if recorder.Code != http.StatusSeeOther {
+		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusSeeOther)
+	}
+	if location := recorder.Header().Get("Location"); location != "/" {
+		t.Fatalf("Location = %q, want /", location)
+	}
+}
+
+func TestLoginPageRejectsExternalNext(t *testing.T) {
+	handler := New(&config.Config{AuthMethod: config.AuthNone}, nil, nil).Handler()
+	request := httptest.NewRequest(http.MethodGet, "/login?next=//evil.example", nil)
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
+
+	if recorder.Code != http.StatusFound {
+		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusFound)
+	}
+	if location := recorder.Header().Get("Location"); location != "/" {
+		t.Fatalf("Location = %q, want /", location)
+	}
+}
+
 func TestAccountLoginRejectsWrongPassword(t *testing.T) {
 	handler := newAuthServer().Handler()
 	form := url.Values{"login": {"admin@example.com"}, "password": {"not-the-password"}}
